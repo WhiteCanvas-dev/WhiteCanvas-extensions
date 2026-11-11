@@ -1,0 +1,89 @@
+<div class="arc-root">
+  <div class="arc-topbar">
+    <button class="arc-burger" :class="{ 'arc-burger--open': iconRailOpen }" @click="toggleIconRail()" title="サイドパネル">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <rect x="2" y="4"    width="12" height="1.4" rx="0.7" fill="currentColor"/>
+        <rect x="2" y="7.3"  width="12" height="1.4" rx="0.7" fill="currentColor"/>
+        <rect x="2" y="10.6" width="12" height="1.4" rx="0.7" fill="currentColor"/>
+      </svg>
+    </button>
+
+    <div class="arc-toggle-group">
+      <button class="arc-toggle" :class="{ 'arc-toggle--active': activeTab === 'all' }" @click="activeTab = 'all'">全て</button>
+      <button class="arc-toggle" :class="{ 'arc-toggle--active': activeTab === 'favorites' }" @click="activeTab = 'favorites'">お気に入り</button>
+      <button class="arc-toggle" :class="{ 'arc-toggle--active': activeTab === 'history' }" @click="activeTab = 'history'">閲覧履歴</button>
+    </div>
+
+    <div class="arc-search" :class="{ 'arc-search--open': searchOpen }">
+      <input
+        v-if="searchOpen"
+        v-model="searchQuery"
+        class="arc-search__input"
+        type="text"
+        placeholder="ファイル名で検索..."
+        @keydown.esc="toggleSearch()"
+        @vue:mounted="$event.el.focus()"
+      />
+      <button class="arc-search__icon-btn" @click="toggleSearch()" title="検索">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.6"/>
+          <line x1="11" y1="11" x2="15" y2="15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="arc-body">
+
+    <div class="arc-shelf-scroll" @vue:mounted="mountShelfGrid($event.el, $event.el.querySelector('.arc-shelf-grid'))" @click.self="clearSelection()">
+
+      <div v-if="activeTab === 'favorites' && favoritesLoading" class="arc-empty">読み込み中...</div>
+      <div v-else-if="activeTab === 'favorites' && currentTotalCount === 0" class="arc-empty">お気に入りはまだありません。書影の★をクリックして追加できます</div>
+
+      <div v-if="activeTab === 'history' && historyLoading" class="arc-empty">読み込み中...</div>
+      <div v-else-if="activeTab === 'history' && currentTotalCount === 0" class="arc-empty">閲覧履歴はまだありません</div>
+
+      <div v-if="activeTab === 'all' && currentTotalCount === 0" class="arc-empty">
+        アーカイブが見つかりませんでした。左のフォルダツリーから絞り込みを解除するか、別のフォルダを選んでください
+      </div>
+
+      <div class="arc-shelf-grid" :style="{ height: vsTotalH(currentTotalCount) + 'px', '--arc-slot-h': arcSlotH + 'px' }" @click.self="clearSelection()">
+        <div
+          v-for="(item, i) in currentDisplayItems"
+          :key="item ? item.media_id : ('_empty_' + (vs_startIdx + i))"
+          class="arc-book"
+          :style="{ position: 'absolute', left: vsItemLeft(vs_startIdx + i) + 'px', top: vsItemTop(vs_startIdx + i) + 'px', width: vs_colW + 'px' }"
+          :data-tooltip-instant="item ? item.filename.replace(/\.[^/.]+$/, '') : undefined"
+        >
+          <template v-if="item">
+            <div
+              class="arc-book__cover"
+              :class="{ 'arc-book__cover--3d': skinSettings.item_3d, 'arc-book__cover--selected': selectedItem && selectedItem.media_id === item.media_id }"
+              :style="skinSettings.item_3d ? { transform: 'perspective(420px) rotateX(' + bookTilt(item.media_id) + 'deg)' } : {}"
+              @click="selectItem(item)"
+              @dblclick="onCardOpen(item)"
+              @contextmenu.prevent="onItemContextMenu(item, $event)"
+            >
+              <img
+                :src="'http://thumb.localhost/media/' + item.media_id + '?v=' + thumbVersion(item.media_id)"
+                class="arc-book__img"
+                loading="lazy"
+                draggable="false"
+              />
+              <button
+                class="arc-book__fav"
+                :class="{ 'arc-book__fav--active': isFavorite(item.media_id) }"
+                @click.stop="toggleFavorite(item.media_id)"
+                title="お気に入り"
+              >★</button>
+            </div>
+            <p class="arc-book__title">{{ item.filename.replace(/\.[^/.]+$/, '') }}</p>
+          </template>
+          <div v-else class="arc-book__skeleton"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>

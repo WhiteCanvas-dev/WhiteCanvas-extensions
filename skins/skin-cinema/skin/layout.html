@@ -1,0 +1,767 @@
+<div class="cinema-root" style="display:flex;flex-direction:column;width:100%;height:100%;background:var(--skin-bg-base,#0a0a0a);color:var(--skin-text-primary,#f0f0f0);font-family:system-ui,-apple-system,sans-serif;font-size:13px;overflow:hidden;position:relative;">
+
+  <!-- ネトフリスタイル固定ナビバー -->
+  <tool-bar class="cinema-nav-bar">
+    <template v-slot:start>
+      <button class="cinema-burger" :class="{ 'cinema-burger--open': iconRailOpen }" @click="toggleIconRail()" title="サイドパネル">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="2" y="4"    width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect x="2" y="8.25" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect x="2" y="12.5" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+        </svg>
+      </button>
+    </template>
+    <template v-slot:end>
+      <div class="cinema-searchbar-wrap"><search-bar :available-types="searchAvailableTypes" /></div>
+    </template>
+  </tool-bar>
+
+  <!-- メインエリア -->
+  <div style="display:flex;flex:1;overflow:hidden;position:relative;">
+
+    <!-- コンテンツ列 -->
+    <media-provider query="type:has_video" style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+      <template v-slot:default="{ items, totalCount, loading, error, requestItemRange }">
+
+        <div v-if="loading" style="padding:24px;color:var(--skin-text-secondary,#888);">読み込み中...</div>
+        <div v-else-if="error" style="padding:24px;color:#e05050;">{{ error }}</div>
+        <div v-else style="display:flex;flex-direction:column;flex:1;overflow:hidden;" @vue:mounted="requestItemRange(0, Math.min(totalCount, 100))">
+
+          <!-- 検索結果グリッド -->
+          <div v-if="searchQuery" class="cinema-search-results">
+            <div class="cinema-search-results__header">
+              <button class="cinema-shelf-view-back-btn" @click="clearSearch()">← 戻る</button>
+              <span class="cinema-search-results__title">「{{ searchQuery }}」の検索結果</span>
+              <span v-if="!searchLoading" class="cinema-search-results__count">{{ searchResults.length }} 件</span>
+              <button class="cinema-sort-order-btn" @click="toggleSearchOrder()">
+                {{ searchOrder === 'desc' ? '降順 ↓' : '昇順 ↑' }}
+              </button>
+            </div>
+            <div v-if="searchLoading" class="cinema-search-results__loading">読み込み中...</div>
+            <div v-else-if="searchResults.length === 0" class="cinema-search-results__empty">該当する動画が見つかりませんでした</div>
+            <div v-else class="cinema-search-results__grid"
+              :style="{ display: 'block', height: vs_searchTotalH + 'px' }">
+              <div
+                v-for="(item, i) in vs_searchDisplayItems" :key="item.media_id"
+                class="cinema-search-item"
+                @contextmenu.prevent="onItemContextMenu(item, $event)"
+                :style="{ position: 'absolute', left: vsItemLeft(vs_startIdx + i) + 'px', top: vsItemTop(vs_startIdx + i) + 'px', width: vs_colW + 'px' }"
+                @dblclick.stop="openHero(item.media_id, searchResults)"
+                @mouseenter="onCardEnter($event)"
+                @mouseleave="onCardLeave($event)"
+                @focusin="onCardFocusIn($event)"
+                @focusout="onCardFocusOut($event)"
+              >
+                <div class="cinema-search-item__inner">
+                  <img
+                    :src="'http://thumb.localhost/media/' + item.media_id + '?size=m&v=' + thumbVersion(item.media_id)"
+                    class="cinema-search-item__thumb"
+                    draggable="false"
+                    loading="lazy"
+                  />
+                  <div class="cinema-search-item__hover-info">
+                    <p class="cinema-search-item__hover-title">{{ item.filename.replace(/\.[^/.]+$/, '') }}</p>
+                    <div class="cinema-search-item__hover-body">
+                      <div class="cinema-search-item__hover-left">
+                        <div class="cinema-search-item__hover-actions">
+                          <button class="cinema-search-item__play-btn" @click.stop="openHero(item.media_id, searchResults)">
+                            <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><polygon points="4,2 13,7.5 4,13" fill="currentColor"/></svg>
+                          </button>
+                          <button class="cinema-search-item__detail-btn" @click.stop="loadHeroDetail(item.media_id, item.media_type, item.thumb_status, item); toggleDetail()">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                              <circle cx="10" cy="10" r="8.5" stroke="currentColor" stroke-width="1.5"/>
+                              <line x1="10" y1="9" x2="10" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                              <circle cx="10" cy="6" r="1" fill="currentColor"/>
+                            </svg>
+                          </button>
+                        </div>
+                        <div v-if="item.duration_ms || (item.width && item.height)" class="cinema-search-item__hover-meta">
+                          <span v-if="item.duration_ms">{{ formatDurationJa(item.duration_ms) }}</span>
+                          <span v-if="item.duration_ms && item.width && item.height" class="cinema-search-item__hover-meta-sep">·</span>
+                          <span v-if="item.width && item.height">{{ item.width }}×{{ item.height }}</span>
+                        </div>
+                      </div>
+                      <TagBar :overrideMediaId="item.media_id" />
+                    </div>
+                  </div>
+                </div>
+                <div class="cinema-search-item__label">{{ item.filename.replace(/\.[^/.]+$/, '') }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- シェルフ全件表示（「すべて見る」クリック時） -->
+          <div v-else-if="shelfViewId" class="cinema-search-results">
+            <div class="cinema-search-results__header">
+              <button class="cinema-shelf-view-back-btn" @click="closeShelfView()">← 戻る</button>
+              <span class="cinema-search-results__title">{{ shelfViewLabel }}</span>
+              <span v-if="!shelfViewLoading" class="cinema-search-results__count">{{ shelfViewItems.length }} 件</span>
+              <div class="cinema-shelf-view-filter">
+                <search-bar
+                  :standalone="true"
+                  :model-value="shelfViewFilter"
+                  :allowed-prefixes="['tag', 'type', 'date', 'rating', 'source', 'folder']"
+                  :available-types="shelfViewAvailableTypes"
+                  placeholder="一覧から絞り込む…"
+                  @update:model-value="onShelfViewFilterUpdate($event)"
+                />
+              </div>
+              <button class="cinema-sort-order-btn" @click="toggleShelfViewOrder()">
+                {{ shelfViewOrder === 'desc' ? '降順 ↓' : '昇順 ↑' }}
+              </button>
+            </div>
+            <div v-if="shelfViewLoading" class="cinema-search-results__loading">読み込み中...</div>
+            <div v-else-if="shelfViewItems.length === 0" class="cinema-search-results__empty">動画が見つかりませんでした</div>
+            <div v-else class="cinema-search-results__grid"
+              :style="{ display: 'block', height: vs_shelfViewTotalH + 'px' }">
+              <div
+                v-for="(item, i) in vs_shelfViewDisplayItems" :key="item.media_id"
+                class="cinema-search-item"
+                @contextmenu.prevent="onItemContextMenu(item, $event)"
+                :style="{ position: 'absolute', left: vsItemLeft(vs_startIdx + i) + 'px', top: vsItemTop(vs_startIdx + i) + 'px', width: vs_colW + 'px' }"
+                @dblclick.stop="openHero(item.media_id, shelfViewItems)"
+                @mouseenter="onCardEnter($event)"
+                @mouseleave="onCardLeave($event)"
+                @focusin="onCardFocusIn($event)"
+                @focusout="onCardFocusOut($event)"
+              >
+                <div class="cinema-search-item__inner">
+                  <img
+                    :src="'http://thumb.localhost/media/' + item.media_id + '?size=m&v=' + thumbVersion(item.media_id)"
+                    class="cinema-search-item__thumb"
+                    draggable="false"
+                    loading="lazy"
+                  />
+                  <div class="cinema-search-item__hover-info">
+                    <p class="cinema-search-item__hover-title">{{ item.filename.replace(/\.[^/.]+$/, '') }}</p>
+                    <div class="cinema-search-item__hover-body">
+                      <div class="cinema-search-item__hover-left">
+                        <div class="cinema-search-item__hover-actions">
+                          <button class="cinema-search-item__play-btn" @click.stop="openHero(item.media_id, shelfViewItems)">
+                            <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><polygon points="4,2 13,7.5 4,13" fill="currentColor"/></svg>
+                          </button>
+                          <button class="cinema-search-item__detail-btn" @click.stop="loadHeroDetail(item.media_id, item.media_type, item.thumb_status, item); toggleDetail()">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                              <circle cx="10" cy="10" r="8.5" stroke="currentColor" stroke-width="1.5"/>
+                              <line x1="10" y1="9" x2="10" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                              <circle cx="10" cy="6" r="1" fill="currentColor"/>
+                            </svg>
+                          </button>
+                        </div>
+                        <div v-if="item.duration_ms || (item.width && item.height)" class="cinema-search-item__hover-meta">
+                          <span v-if="item.duration_ms">{{ formatDurationJa(item.duration_ms) }}</span>
+                          <span v-if="item.duration_ms && item.width && item.height" class="cinema-search-item__hover-meta-sep">·</span>
+                          <span v-if="item.width && item.height">{{ item.width }}×{{ item.height }}</span>
+                        </div>
+                      </div>
+                      <TagBar :overrideMediaId="item.media_id" />
+                    </div>
+                  </div>
+                </div>
+                <div class="cinema-search-item__label">{{ item.filename.replace(/\.[^/.]+$/, '') }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 通常: ヒーロー + シェルフ一覧（縦スクロール） -->
+          <div v-else class="cinema-shelf-list">
+
+            <!-- ヒーローセクション -->
+            <div v-if="heroCurrentItem" class="cinema-hero" @click="onHeroClick()" @dblclick="onHeroDblClick()" @contextmenu.prevent="onItemContextMenu(heroCurrentItem, $event)">
+              <Transition name="cinema-hero-fade">
+                <div
+                  :key="heroCurrentItem.media_id"
+                  class="cinema-hero__bg"
+                  :style="{ backgroundImage: 'url(http://thumb.localhost/media/' + heroCurrentItem.media_id + '?size=l&t=' + heroThumbKey + '_' + thumbVersion(heroCurrentItem.media_id) + ')' }"
+                ></div>
+              </Transition>
+              <div class="cinema-hero__overlay"></div>
+              <div class="cinema-hero__content">
+                <p class="cinema-hero__title">{{ heroCurrentItem.filename.replace(/\.[^/.]+$/, '') }}</p>
+                <p v-if="heroCurrentItem.duration_ms" class="cinema-hero__duration">{{ formatDurationJa(heroCurrentItem.duration_ms) }}</p>
+                <div class="cinema-hero__actions">
+                  <button class="cinema-hero__play" @click.stop="openHero(heroCurrentItem.media_id, heroItems)">▶ 再生</button>
+                  <button class="cinema-hero__detail-btn" @click.stop="loadHeroDetail(heroCurrentItem.media_id, heroCurrentItem.media_type, heroCurrentItem.thumb_status, heroCurrentItem); toggleDetail()">
+                    <svg width="34" height="34" viewBox="0 0 20 20" fill="none">
+                      <circle cx="10" cy="10" r="8.5" stroke="currentColor" stroke-width="1.5"/>
+                      <line x1="10" y1="9" x2="10" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                      <circle cx="10" cy="6" r="1" fill="currentColor"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <button class="cinema-hero__settings-btn" @click.stop="openHeroSettings()" title="ヒーローの設定">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+                  <path d="M6.5 2.5a1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 0 2.13 1.23 1.5 1.5 0 0 1 1.5 2.59 1.5 1.5 0 0 0 0 2.46 1.5 1.5 0 0 1-1.5 2.59A1.5 1.5 0 0 0 9.5 12.5a1.5 1.5 0 0 1-3 0 1.5 1.5 0 0 0-2.13-1.23 1.5 1.5 0 0 1-1.5-2.59 1.5 1.5 0 0 0 0-2.46 1.5 1.5 0 0 1 1.5-2.59A1.5 1.5 0 0 0 6.5 2.5"/>
+                  <circle cx="8" cy="8" r="1.8"/>
+                </svg>
+              </button>
+              <button class="cinema-hero__nav-prev" @click.stop="prevHero()">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M13 4l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="cinema-hero__nav-next" @click.stop="nextHero()">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M7 4l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <div v-else-if="heroLoading" class="cinema-hero cinema-hero--empty">読み込み中...</div>
+
+            <!-- 各シェルフ -->
+            <div v-for="def in shelfDefs" :key="def.id" class="cinema-shelf" :data-shelf-id="def.id">
+              <div class="cinema-shelf__scroll-area">
+
+                <!-- ヘッダー: ラベル + 歯車 + リフレッシュ -->
+                <div class="cinema-shelf__header">
+                  <div class="cinema-shelf__title-group">
+                    <span class="cinema-shelf__label">{{ def.label }}</span>
+                    <span class="cinema-shelf__count" v-if="shelfItems[def.id]">({{ shelfItems[def.id].length }})</span>
+                    <button class="cinema-shelf__view-all-btn" @click.stop="openShelfView(def)">すべて見る ›</button>
+                  </div>
+                  <div class="cinema-shelf__header-actions">
+                    <button class="cinema-shelf__icon-btn" title="再読み込み" @click="refreshShelf(def.id)">
+                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+                        <path d="M4 10a6 6 0 1 0 1.5-3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <polyline points="2,6 4,10 8,8" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                    <button class="cinema-shelf__icon-btn cinema-shelf__icon-btn--settings" title="列の設定" @click="openShelfSettings(def)">
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+                        <path d="M6.5 2.5a1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 0 2.13 1.23 1.5 1.5 0 0 1 1.5 2.59 1.5 1.5 0 0 0 0 2.46 1.5 1.5 0 0 1-1.5 2.59A1.5 1.5 0 0 0 9.5 12.5a1.5 1.5 0 0 1-3 0 1.5 1.5 0 0 0-2.13-1.23 1.5 1.5 0 0 1-1.5-2.59 1.5 1.5 0 0 0 0-2.46 1.5 1.5 0 0 1 1.5-2.59A1.5 1.5 0 0 0 6.5 2.5"/>
+                        <circle cx="8" cy="8" r="1.8"/>
+                      </svg>
+                    </button>
+                    <button class="cinema-shelf__icon-btn cinema-shelf__icon-btn--remove" title="列を削除" @click="removeShelf(def.id)">
+                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
+                        <line x1="5" y1="5" x2="15" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <line x1="15" y1="5" x2="5" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div v-if="shelfLoading[def.id]" class="cinema-shelf__loading">読み込み中...</div>
+                <div v-else-if="!shelfItems[def.id] || shelfItems[def.id].length === 0" class="cinema-shelf__empty">動画が見つかりませんでした</div>
+                <template v-else>
+                  <div class="cinema-shelf__row"
+                    @pointerdown="startShelfDrag(def.id, $event)"
+                    @pointermove="doShelfDrag(def.id, $event)"
+                    @pointerup="endShelfDrag(def.id, $event)"
+                    @dragstart.prevent
+                  >
+                    <div class="cinema-shelf__cards"
+                      :style="{ transform: `translateX(-${shelfOffsets[def.id] || 0}px)` }"
+                    >
+                    <div v-for="item in shelfItems[def.id]" :key="item.media_id"
+                      class="cinema-shelf__card"
+                      @click="onShelfCardClick(item)"
+                      @contextmenu.prevent="onItemContextMenu(item, $event)"
+                      @dblclick.stop="onShelfCardDblClick(item.media_id, shelfItems[def.id])"
+                      @mouseenter="onCardEnter($event)"
+                      @mouseleave="onCardLeave($event)"
+                      @focusin="onCardFocusIn($event)"
+                      @focusout="onCardFocusOut($event)"
+                    >
+                      <img :src="'http://thumb.localhost/media/' + item.media_id + '?v=' + thumbVersion(item.media_id)" class="cinema-shelf__thumb" loading="lazy" />
+                      <p class="cinema-shelf__title">{{ item.filename.replace(/\.[^/.]+$/, '') }}</p>
+                      <div class="cinema-shelf__hover-info" @click.stop>
+                        <p class="cinema-shelf__hover-title">{{ item.filename.replace(/\.[^/.]+$/, '') }}</p>
+                        <div class="cinema-shelf__hover-body">
+                          <div class="cinema-shelf__hover-left">
+                            <div class="cinema-shelf__hover-actions">
+                              <button class="cinema-shelf__play-btn" @click.stop="openHero(item.media_id, shelfItems[def.id])">
+                                <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><polygon points="4,2 13,7.5 4,13" fill="currentColor"/></svg>
+                              </button>
+                              <button class="cinema-shelf__hover-detail-btn" @click.stop="loadHeroDetail(item.media_id, item.media_type, item.thumb_status, item); toggleDetail()">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                                  <circle cx="10" cy="10" r="8.5" stroke="currentColor" stroke-width="1.5"/>
+                                  <line x1="10" y1="9" x2="10" y2="15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                                  <circle cx="10" cy="6" r="1" fill="currentColor"/>
+                                </svg>
+                              </button>
+                            </div>
+                            <div v-if="item.duration_ms || (item.width && item.height)" class="cinema-shelf__hover-meta">
+                              <span v-if="item.duration_ms">{{ formatDurationJa(item.duration_ms) }}</span>
+                              <span v-if="item.duration_ms && item.width && item.height" class="cinema-shelf__hover-meta-sep">·</span>
+                              <span v-if="item.width && item.height">{{ item.width }}×{{ item.height }}</span>
+                            </div>
+                          </div>
+                          <div class="cinema-shelf__hover-right">
+                            <RatingStars
+                              class="cinema-shelf__hover-rating"
+                              :media-id="item.media_id"
+                              :rating="item.rating"
+                              @update:rating="item.rating = $event"
+                            />
+                            <TagBar :overrideMediaId="item.media_id" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    </div><!-- /cinema-shelf__cards -->
+                  </div>
+                  <button v-if="shelfScrolled[def.id]" class="cinema-shelf__nav-left"
+                    :style="navOverlapLeft[def.id] ? { opacity: 0, pointerEvents: 'none' } : {}"
+                    @click="scrollShelfLeft(def.id)">
+                    <svg width="22" height="22" viewBox="0 0 20 20" fill="none"><path d="M13 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <button v-if="!shelfAtEnd[def.id]" class="cinema-shelf__nav-right"
+                    :style="navOverlapRight[def.id] ? { opacity: 0, pointerEvents: 'none' } : {}"
+                    @click="scrollShelfRight(def.id)">
+                    <svg width="22" height="22" viewBox="0 0 20 20" fill="none"><path d="M7 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            <!-- 列追加ボタン -->
+            <button class="cinema-add-shelf" @click="addShelf()" :disabled="shelfDefs.length >= 50">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <line x1="10" y1="4" x2="10" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <line x1="4" y1="10" x2="16" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <span v-if="shelfDefs.length >= 50">列の上限に達しました（50列）</span>
+              <span v-else>列を追加</span>
+            </button>
+
+          </div>
+
+        </div>
+      </template>
+    </media-provider>
+  </div>
+
+  <!-- 詳細モーダル（ルートレベルに置くことで z-index が全要素より上になる） -->
+  <Transition name="cinema-detail-fade">
+    <div v-if="showDetail" class="cinema-detail-overlay" @click.self="toggleDetail()">
+      <div class="cinema-detail-panel" @click="closeDetailMenu()">
+        <!-- プレビュー: スプライトなし → サムネ表示。スプライトありの場合はスプライト Extension が担当 -->
+        <div v-if="heroDetail.mediaId" class="cinema-detail-preview">
+          <img
+            :src="csSelectedUrl || 'http://thumb.localhost/media/' + heroDetail.mediaId + '?size=l&t=' + heroThumbKey + '_' + thumbVersion(heroDetail.mediaId)"
+            class="cinema-detail-preview-img"
+            @dblclick="onPreviewDblClick()"
+          />
+          <button class="cinema-detail-play-btn" @click="openHero(heroDetail.mediaId)">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><polygon points="5,2 16,9 5,16" fill="currentColor"/></svg>
+          </button>
+          <div class="cinema-detail-menu-wrap">
+            <button
+              class="cinema-detail-regen-btn"
+              :class="{ 'is-loading': heroThumbRegen }"
+              :disabled="heroThumbRegen"
+              @click.stop="toggleDetailMenu()"
+              title="この動画の操作"
+            >
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+                <circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/>
+              </svg>
+            </button>
+            <Transition name="cinema-detail-fade">
+              <div v-if="detailMenuOpen" class="cinema-detail-menu" @click.stop>
+                <button class="cinema-detail-menu__item cinema-detail-menu__item--parent" @click="toggleThumbSubmenu()">
+                  サムネイル設定
+                  <span class="cinema-detail-menu__arrow">{{ thumbSubmenuOpen ? '▾' : '▸' }}</span>
+                </button>
+                <div v-if="thumbSubmenuOpen" class="cinema-detail-menu__submenu">
+                  <button class="cinema-detail-menu__item" @click="onRegenThumbMenu()">自動再取得</button>
+                  <template v-if="heroDetail.mediaType !== 'web_bookmark'">
+                    <button class="cinema-detail-menu__item" @click="onOpenScenePicker()">シーンから選択</button>
+                    <button class="cinema-detail-menu__item" @click="onOpenImagePicker()">画像から選ぶ</button>
+                  </template>
+                </div>
+              </div>
+            </Transition>
+          </div>
+        </div>
+        <!-- コンタクトシート水平ストリップ -->
+        <div v-if="csFrames.length" class="cinema-detail-cs">
+          <div class="cinema-detail-cs__row"
+            @pointerdown="startCsDrag($event)"
+            @pointermove="doCsDrag($event)"
+            @pointerup="endCsDrag($event)"
+            @dragstart.prevent
+          >
+            <div class="cinema-detail-cs__cards"
+              :style="{ transform: 'translateX(-' + csOffset + 'px)' }"
+            >
+              <div
+                v-for="(frame, i) in csFrames"
+                :key="i"
+                class="cinema-detail-cs__cell"
+                :class="{ 'cinema-detail-cs__cell--selected': frame.url === csSelectedUrl }"
+                @click="csSelectedUrl = (csSelectedUrl === frame.url ? null : frame.url)"
+                @dblclick.stop="openCsFrame(frame)"
+              >
+                <img :src="frame.url" class="cinema-detail-cs__img" loading="lazy" draggable="false" />
+                <span class="cinema-detail-cs__time">{{ frame.timestamp }}</span>
+              </div>
+            </div>
+          </div>
+          <button v-if="csScrolled" class="cinema-detail-cs__nav cinema-detail-cs__nav--left" @click="scrollCsLeft()">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M13 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button v-if="!csAtEnd" class="cinema-detail-cs__nav cinema-detail-cs__nav--right" @click="scrollCsRight()">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M7 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="cinema-detail-section cinema-detail-section--rating">
+          <RatingStars
+            :media-id="heroDetail.mediaId"
+            :rating="heroDetail.rating"
+            @update:rating="heroDetail.rating = $event"
+          />
+        </div>
+        <div class="cinema-detail-section">
+          <TagBar :overrideMediaId="heroDetail.mediaId" />
+        </div>
+        <div class="cinema-detail-section">
+          <div class="cinema-detail-meta">
+            <div v-if="heroDetail.filename" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">ファイル名</span>
+              <span class="cinema-detail-meta-val">{{ heroDetail.filename }}</span>
+            </div>
+            <div v-if="heroDetail.mediaType" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">種別</span>
+              <span class="cinema-detail-meta-val">{{ heroDetail.mediaType }}</span>
+            </div>
+            <div v-if="heroDetail.width" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">解像度</span>
+              <span class="cinema-detail-meta-val">{{ heroDetail.width }} × {{ heroDetail.height }}</span>
+            </div>
+            <div v-if="heroDetail.duration_ms" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">再生時間</span>
+              <span class="cinema-detail-meta-val">{{ formatDuration(heroDetail.duration_ms) }}</span>
+            </div>
+            <div v-if="heroDetail.mtime" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">更新日時</span>
+              <span class="cinema-detail-meta-val">{{ formatDate(heroDetail.mtime) }}</span>
+            </div>
+            <div v-if="heroDetail.importedAt" class="cinema-detail-meta-row">
+              <span class="cinema-detail-meta-key">取り込み日時</span>
+              <span class="cinema-detail-meta-val">{{ formatDate(heroDetail.importedAt) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Transition>
+
+  <!-- 動画カスタムサムネイル: シーンから選択 / 画像から選ぶ（コアのモーダルをそのまま利用） -->
+  <VideoScenePicker
+    v-if="scenePickerOpen"
+    :media-id="heroDetail.mediaId"
+    :filename="heroDetail.filename"
+    @close="scenePickerOpen = false"
+  />
+  <ImageThumbPicker
+    v-if="imagePickerOpen"
+    :media-id="heroDetail.mediaId"
+    @close="imagePickerOpen = false"
+  />
+
+  <!-- シェルフ設定モーダル -->
+  <div v-if="editingDraft" class="cinema-settings-overlay" @click.self="closeShelfSettings()">
+    <div class="cinema-settings-panel">
+      <div class="cinema-settings-header">
+        <span>{{ editingIsHero ? 'ヒーローの設定' : '列の設定' }}</span>
+        <button class="cinema-settings-close" @click="closeShelfSettings()">✕</button>
+      </div>
+
+      <div class="cinema-settings-body">
+
+        <template v-if="!editingIsHero">
+          <!-- 列名 -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">列名</label>
+            <input class="cinema-settings-input" v-model="editingDraft.label" placeholder="例: 最近追加" />
+          </div>
+
+          <!-- 並び替え -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">並び替え</label>
+            <select class="cinema-settings-select" v-model="editingDraft.sort">
+              <option value="imported">追加日</option>
+              <option value="view_count">再生回数</option>
+              <option value="last_viewed">最終再生日</option>
+              <option value="name">ファイル名</option>
+              <option value="rating">レーティング</option>
+              <option value="random">ランダム</option>
+            </select>
+          </div>
+
+          <!-- 降順/昇順 -->
+          <div class="cinema-settings-row" v-if="editingDraft.sort !== 'random'">
+            <label class="cinema-settings-label">順序</label>
+            <div class="cinema-settings-radio-group">
+              <label class="cinema-settings-radio">
+                <input type="radio" v-model="editingDraft.order" value="desc" /> 降順
+              </label>
+              <label class="cinema-settings-radio">
+                <input type="radio" v-model="editingDraft.order" value="asc" /> 昇順
+              </label>
+            </div>
+          </div>
+
+          <!-- 表示件数 -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">表示件数</label>
+            <input class="cinema-settings-input" type="number" v-model.number="editingDraft.limit" min="1" style="width:80px;" />
+            <p v-if="editingDraft.limit > (skinSettings.shelf_max_items || 200)" class="cinema-settings-warn">{{ skinSettings.shelf_max_items || 200 }}件を超えています。保存時に自動で変換されます。上限はスキン設定から変更できます。</p>
+          </div>
+        </template>
+
+        <template v-else>
+          <!-- 画像の自動切替 -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">画像の自動切替</label>
+            <label class="cinema-settings-toggle">
+              <input type="checkbox" v-model="editingDraft.autoRotate" />
+              <span class="cinema-settings-toggle__track"></span>
+            </label>
+          </div>
+
+          <!-- 切替までの時間 -->
+          <div class="cinema-settings-row" v-if="editingDraft.autoRotate">
+            <label class="cinema-settings-label">切替までの秒数</label>
+            <input class="cinema-settings-input" type="number" v-model.number="editingDraft.rotateIntervalSec" min="2" max="120" style="width:80px;" />
+          </div>
+
+          <!-- アイテム数 -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">アイテム数</label>
+            <input class="cinema-settings-input" type="number" v-model.number="editingDraft.maxItems" min="1" max="200" style="width:80px;" />
+          </div>
+
+          <!-- 表示順 -->
+          <div class="cinema-settings-row">
+            <label class="cinema-settings-label">表示順</label>
+            <select class="cinema-settings-select" v-model="editingDraft.order">
+              <option value="sequential">アイテム順</option>
+              <option value="shuffled">ランダムに並び替えたアイテム順</option>
+              <option value="random">進む/戻るたびに完全にランダム</option>
+            </select>
+          </div>
+
+          <!-- アイテム順の降順/昇順 -->
+          <div class="cinema-settings-row" v-if="editingDraft.order === 'sequential'">
+            <label class="cinema-settings-label">並び順（追加日）</label>
+            <div class="cinema-settings-radio-group">
+              <label class="cinema-settings-radio">
+                <input type="radio" v-model="editingDraft.itemOrderDir" value="desc" /> 降順（新しい順）
+              </label>
+              <label class="cinema-settings-radio">
+                <input type="radio" v-model="editingDraft.itemOrderDir" value="asc" /> 昇順（古い順）
+              </label>
+            </div>
+          </div>
+        </template>
+
+        <!-- フィルターグループ -->
+        <div class="cinema-settings-divider"></div>
+        <div class="cinema-settings-groups">
+          <div v-for="(group, gIdx) in editingDraft.filterGroups" :key="group.id" class="cinema-settings-group">
+            <div class="cinema-settings-group-header">
+              <span class="cinema-settings-group-label">
+                グループ {{ gIdx + 1 }}
+                <span v-if="groupItemCounts[gIdx] != null" class="cinema-settings-group-count">{{ groupItemCounts[gIdx] }}件</span>
+                <span v-else class="cinema-settings-group-count cinema-settings-group-count--loading">…</span>
+              </span>
+              <button class="cinema-settings-group-remove" @click="removeFilterGroup(gIdx)" title="グループを削除">
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <template v-for="key in groupActiveFilters[gIdx]" :key="key">
+
+              <!-- 種別 -->
+              <div v-if="key === 'mediaType'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">種別</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'mediaType')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <select class="cinema-settings-select" :value="group.mediaType" @change="group.mediaType = $event.target.value">
+                  <option value="has_video">動画全般</option>
+                  <option value="video">動画ファイルのみ</option>
+                  <option value="web_bookmark">Webブックマーク</option>
+                </select>
+              </div>
+
+              <!-- タグ -->
+              <div v-if="key === 'tags'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">タグ</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'tags')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <!-- チップ + +ボタン -->
+                <div class="cinema-tag-chips">
+                  <span v-for="tag in group.tags" :key="tag" class="cinema-tag-chip">
+                    {{ tag }}
+                    <button class="cinema-tag-chip__remove" @click="removeGroupTag(tag, gIdx)" title="削除">
+                      <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><line x1="1" y1="1" x2="7" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="7" y1="1" x2="1" y2="7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </button>
+                  </span>
+                  <button v-if="groupTagFocus !== gIdx" class="cinema-tag-add-btn" @click="onGroupTagFocus(gIdx)" title="タグを追加">+</button>
+                </div>
+                <!-- 入力欄（+クリック後に表示） -->
+                <div v-if="groupTagFocus === gIdx" style="position:relative;margin-top:6px;">
+                  <input
+                    class="cinema-settings-input cinema-tag-inline-input"
+                    :value="groupTagInput[gIdx]"
+                    placeholder="タグ名を入力..."
+                    @input="onGroupTagInput(gIdx, $event.target.value)"
+                    @blur="groupTagFocus = -1"
+                    @keydown.enter.prevent="tagSuggestions.length && selectGroupTag(tagSuggestions[0].name, gIdx)"
+                    @keydown.esc="groupTagFocus = -1"
+                  />
+                  <ul v-if="tagSuggestions.length" class="cinema-folder-ac__list">
+                    <li
+                      v-for="t in tagSuggestions"
+                      :key="t.name"
+                      class="cinema-folder-ac__item"
+                      @mousedown.prevent
+                      @click="selectGroupTag(t.name, gIdx)"
+                      :class="{ 'cinema-folder-ac__item--disabled': group.tags?.includes(t.name) }"
+                    >
+                      <span class="cinema-folder-ac__name">{{ t.name }}</span>
+                      <span class="cinema-folder-ac__path" style="margin-left:auto;">{{ t.media_count }}件</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- レーティング -->
+              <div v-if="key === 'rating'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">レーティング</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'rating')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <select class="cinema-settings-select" style="width:auto;flex:1;" :value="group.ratingMin" @change="group.ratingMin = $event.target.value ? Number($event.target.value) : null">
+                    <option value="">指定なし</option>
+                    <option v-for="n in 5" :key="n" :value="n">{{ n }}以上</option>
+                  </select>
+                  <span style="color:var(--skin-text-secondary);flex-shrink:0;">〜</span>
+                  <select class="cinema-settings-select" style="width:auto;flex:1;" :value="group.ratingMax" @change="group.ratingMax = $event.target.value ? Number($event.target.value) : null">
+                    <option value="">指定なし</option>
+                    <option v-for="n in 5" :key="n" :value="n">{{ n }}以下</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- ソース -->
+              <div v-if="key === 'source'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">ソース</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'source')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <select class="cinema-settings-select" :value="group.libraryId" @change="group.libraryId = $event.target.value">
+                  <option value="">すべて</option>
+                  <option v-for="s in sourceList" :key="s.library_id" :value="s.library_id">{{ s.name }}</option>
+                </select>
+              </div>
+
+              <!-- フォルダ -->
+              <div v-if="key === 'folder'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">フォルダ</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'folder')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <div class="cinema-folder-ac">
+                  <input
+                    class="cinema-settings-input"
+                    :value="groupFolderInput[gIdx]"
+                    @input="groupFolderInput[gIdx] = $event.target.value; group.folder = ''"
+                    @focus="groupFolderFocus = gIdx"
+                    @blur="groupFolderFocus = -1"
+                    placeholder="フォルダ名で絞り込み..."
+                  />
+                  <ul v-if="groupFolderFocus === gIdx && folderSuggestions.length" class="cinema-folder-ac__list">
+                    <li v-for="f in folderSuggestions" :key="f.storagePath" class="cinema-folder-ac__item"
+                        @mousedown.prevent @click="selectGroupFolder(f, gIdx)">
+                      <span class="cinema-folder-ac__name">{{ f.name }}</span>
+                      <span class="cinema-folder-ac__path">{{ f.sourceName + ' > ' + f.relPath.replace(/[\/\\]/g, ' > ') }}</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- 取り込み日 -->
+              <div v-if="key === 'date'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">取り込み日</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'date')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <select class="cinema-settings-select" :value="group.date" @change="group.date = $event.target.value">
+                  <option value="today">今日</option>
+                  <option value="week">今週</option>
+                  <option value="month">今月</option>
+                  <option value="year">今年</option>
+                </select>
+              </div>
+
+              <!-- テキスト -->
+              <div v-if="key === 'text'" class="cinema-settings-row">
+                <div class="cinema-settings-filter-header">
+                  <label class="cinema-settings-label">テキスト</label>
+                  <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'text')" title="削除">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </button>
+                </div>
+                <input class="cinema-settings-input" :value="group.text" @input="group.text = $event.target.value" placeholder="ファイル名 / メモを検索" />
+              </div>
+
+            </template>
+
+            <!-- Extension独自フィルター（searchFilters宣言・registerSuggestions登録トークン。動的） -->
+            <div v-for="mf in (group.metaFilters || [])" :key="'meta:' + mf.token" class="cinema-settings-row">
+              <div class="cinema-settings-filter-header">
+                <label class="cinema-settings-label">{{ metaFilterLabel(mf.token) }}</label>
+                <button class="cinema-settings-filter-remove" @click="removeGroupFilter(gIdx, 'meta:' + mf.token)" title="削除">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+              <input class="cinema-settings-input" :value="mf.value" @input="mf.value = $event.target.value" placeholder="値を入力..." />
+            </div>
+
+            <!-- グループ内フィルター追加 -->
+            <div class="cinema-settings-add-filter">
+              <button v-if="!groupShowPicker[gIdx]" class="cinema-settings-add-btn" @click="groupShowPicker[gIdx] = true">
+                ＋ フィルターを追加
+              </button>
+              <div v-else class="cinema-settings-filter-chips">
+                <button v-for="f in getAvailableGroupFilters(gIdx)" :key="f.key"
+                        class="cinema-settings-filter-chip" @click="addGroupFilter(gIdx, f.key)">
+                  {{ f.label }}
+                </button>
+                <button class="cinema-settings-filter-chip cinema-settings-filter-chip--cancel"
+                        @click="groupShowPicker[gIdx] = false">キャンセル</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- グループ追加 -->
+          <button class="cinema-settings-add-btn cinema-settings-group-add" @click="addFilterGroup()">＋ グループを追加</button>
+        </div>
+
+      </div>
+
+      <div class="cinema-settings-footer">
+        <button class="cinema-settings-btn cinema-settings-btn--cancel" @click="closeShelfSettings()">キャンセル</button>
+        <button class="cinema-settings-btn cinema-settings-btn--save" @click="saveShelfSettings()">保存して反映</button>
+      </div>
+    </div>
+  </div>
+
+</div>

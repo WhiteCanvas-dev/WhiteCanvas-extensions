@@ -1,0 +1,125 @@
+/* ── コアの種別・並び替え・フィルター部品の見た目の上書き ─────────────────────
+   部品の CSS は Vue の scoped（`.type-filter__btn[data-v-…]`）なので、読み込み順に左右されないよう
+   `.cf-root .cf-ctrl` を前に付けて一段強くする。上書きしてよいクラス名は skin-architecture.md §3d。
+   種別・並び替えのキー・フィルターはどれもアイコンだけにし、名前（並び替えは今選んでいるキー）は
+   マウスを乗せたときにツールチップで出す（コアがボタンに付ける data-label） */
+
+.cf-root .cf-ctrl .type-filter {
+  gap: 4px;
+}
+
+/* アイコンだけの四角いボタン（3 種共通） */
+.cf-root .cf-ctrl .type-filter__btn,
+.cf-root .cf-ctrl .sort-key-btn,
+.cf-root .cf-ctrl .filter-btn {
+  position: relative;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.cf-root .cf-ctrl .type-filter__btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cf-root .cf-ctrl .sort-key-btn svg,
+.cf-root .cf-ctrl .filter-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 文字は見た目からだけ消す（読み上げには aria-label が残る） */
+.cf-root .cf-ctrl .type-filter__label,
+.cf-root .cf-ctrl .sort-key-btn__label,
+.cf-root .cf-ctrl .filter-btn__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cf-root .cf-ctrl .type-filter__btn--active {
+  background: color-mix(in srgb, var(--skin-accent) 18%, transparent);
+  color: var(--skin-accent);
+}
+
+/* ツールチップ（3 種共通。ボタンの真下に中央そろえ） */
+.cf-root .cf-ctrl .type-filter__btn::after,
+.cf-root .cf-ctrl .sort-key-btn::after,
+.cf-root .cf-ctrl .filter-btn::after {
+  content: attr(data-label);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 1;
+  padding: 4px 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-bg-elevated);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  color: var(--skin-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -2px);
+  transition: opacity 0.12s, transform 0.12s;
+}
+
+.cf-root .cf-ctrl .type-filter__btn:hover::after,
+.cf-root .cf-ctrl .type-filter__btn:focus-visible::after,
+.cf-root .cf-ctrl .sort-key-btn:hover::after,
+.cf-root .cf-ctrl .sort-key-btn:focus-visible::after,
+.cf-root .cf-ctrl .filter-btn:hover::after,
+.cf-root .cf-ctrl .filter-btn:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 右端のフィルターは中央そろえだと画面の外にはみ出すので、ボタンの右端にそろえる */
+.cf-root .cf-ctrl .filter-btn::after {
+  right: 0;
+  left: auto;
+  transform: translateY(-2px);
+}
+.cf-root .cf-ctrl .filter-btn:hover::after,
+.cf-root .cf-ctrl .filter-btn:focus-visible::after {
+  transform: translateY(0);
+}
+
+/* 付いているフィルターの数はアイコンの右上に小さく */
+.cf-root .cf-ctrl .filter-btn__badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+}
+
+/* 並び替え: キーと昇順 / 降順をつないだ枠。昇順 / 降順の名前はコアのツールチップ（data-tooltip）がそのまま出る */
+.cf-root .cf-ctrl .sort-wrap {
+  border-radius: 8px;
+}
+
+.cf-root .cf-ctrl .sort-key-btn {
+  border-radius: 7px 0 0 7px;
+}
+
+.cf-root .cf-ctrl .sort-dir-btn {
+  width: 40px;
+  height: 36px;
+  border-radius: 0 7px 7px 0;
+}
+
+.cf-root .cf-ctrl .sort-dir-btn svg {
+  width: 16px;
+  height: 14px;
+}

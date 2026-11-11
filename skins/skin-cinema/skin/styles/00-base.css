@@ -1,0 +1,262 @@
+.thumbnail-cell {
+  aspect-ratio: 16 / 9 !important;
+}
+.thumbnail-cell img,
+.thumbnail-cell .thumbnail-cell__img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+
+/* ======== Netflix スタイル固定ナビバー ======== */
+.tool-bar.cinema-nav-bar {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  height: 54px !important;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.50) 65%,
+    transparent 100%
+  ) !important;
+  border-bottom: none !important;
+}
+
+/* ======== 検索バー（右寄せ） ======== */
+.cinema-searchbar-wrap {
+  width: 390px;
+}
+.cinema-searchbar-wrap .search-bar {
+  border-radius: 20px !important;
+  height: 30px !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ======== バーガーボタン ======== */
+.cinema-burger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0 4px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--skin-text-secondary, #888);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.cinema-burger:hover {
+  background: var(--skin-bg-elevated, #1a1a1a);
+  color: var(--skin-text-primary, #f0f0f0);
+}
+.cinema-burger--open {
+  background: color-mix(in srgb, var(--skin-accent, #e53935) 15%, transparent);
+  color: var(--skin-accent, #e53935);
+}
+
+/* ======== ヒーローセクション ======== */
+.cinema-hero {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 62vh;
+  min-height: 300px;
+  max-height: 580px;
+  flex-shrink: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* サムネ背景: 右側のみ表示。グラデーションと重なる位置（左35%）から開始 */
+.cinema-hero__bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 45%;
+  background-size: cover;
+  background-position: center 20%;
+  background-repeat: no-repeat;
+  filter: brightness(0.85);
+}
+
+/* ヒーロー背景の切替時クロスフェード */
+.cinema-hero-fade-enter-active,
+.cinema-hero-fade-leave-active {
+  transition: opacity 0.6s ease;
+}
+.cinema-hero-fade-enter-from,
+.cinema-hero-fade-leave-to {
+  opacity: 0;
+}
+
+/* グラデーションオーバーレイ */
+.cinema-hero__overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      var(--skin-bg-base, #0a0a0a) 0%,
+      var(--skin-bg-base, #0a0a0a) 44%,
+      color-mix(in srgb, var(--skin-bg-base, #0a0a0a) 95%, transparent) 49%,
+      color-mix(in srgb, var(--skin-bg-base, #0a0a0a) 25%, transparent) 55%,
+      transparent 62%
+    ),
+    linear-gradient(
+      to top,
+      var(--skin-bg-base, #0a0a0a) 0%,
+      color-mix(in srgb, var(--skin-bg-base, #0a0a0a) 70%, transparent) 12%,
+      transparent 30%
+    );
+}
+
+/* テキスト・ボタンエリア */
+.cinema-hero__content {
+  position: absolute;
+  left: 88px;
+  bottom: 60px;
+  max-width: 44%;
+}
+
+/* タイトル: 最大2行で省略 */
+.cinema-hero__title {
+  margin: 0 0 6px 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--skin-text-primary, #f0f0f0);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cinema-hero__duration {
+  margin: 0 0 20px 0;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--skin-text-secondary, #aaa);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+.cinema-hero__actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* 再生ボタン: 白背景・黒文字（Netflix スタイル） */
+.cinema-hero__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 24px;
+  background: var(--skin-text-primary, #f0f0f0);
+  color: var(--skin-bg-base, #0a0a0a);
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  letter-spacing: 0.02em;
+}
+.cinema-hero__play:hover {
+  opacity: 0.8;
+}
+
+/* 詳細ボタン */
+.cinema-hero__detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: color 0.15s;
+  padding: 0;
+}
+.cinema-hero__detail-btn:hover {
+  color: #fff;
+}
+
+/* ヒーロー設定ボタン: タイトルの長さに影響されないよう、
+   .cinema-hero__content とは独立して固定配置する。
+   .cinema-hero__bg は left:45% から始まる（画像は右側のみ）ため、
+   その境界のすぐ左（画像にかからない領域）に、再生・詳細ボタンと同じ高さで置く */
+.cinema-hero__settings-btn {
+  position: absolute;
+  bottom: 72px;
+  right: 56%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+  padding: 0;
+}
+.cinema-hero__settings-btn:hover {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.cinema-hero--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--skin-text-secondary, #888);
+  font-size: 13px;
+}
+
+/* 前・次ナビボタン共通 */
+.cinema-hero__nav-prev,
+.cinema-hero__nav-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: color 0.15s, transform 0.15s;
+}
+.cinema-hero__nav-prev:hover,
+.cinema-hero__nav-next:hover {
+  color: #fff;
+}
+.cinema-hero__nav-prev {
+  left: 16px;
+}
+.cinema-hero__nav-prev:hover {
+  transform: translateY(-50%) scale(1.15);
+}
+.cinema-hero__nav-next {
+  right: 20px;
+}
+.cinema-hero__nav-next:hover {
+  transform: translateY(-50%) scale(1.15);
+}

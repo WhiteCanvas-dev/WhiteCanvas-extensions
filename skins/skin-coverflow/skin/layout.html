@@ -1,0 +1,217 @@
+<div class="cf-root" tabindex="-1" @keydown="onKey($event)" @vue:mounted="mountRoot($event.el)">
+
+  <tool-bar class="cf-bar">
+    <template v-slot:start>
+      <button class="cf-burger" :class="{ 'cf-burger--open': iconRailOpen }" @click="toggleIconRail()" :title="t('coverflow.sidePanel')" :aria-label="t('coverflow.sidePanel')">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="2" y="4"    width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect x="2" y="8.25" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect x="2" y="12.5" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+        </svg>
+      </button>
+    </template>
+    <template v-slot:end>
+      <div class="cf-search"><search-bar /></div>
+    </template>
+  </tool-bar>
+
+  <!-- デフォルト表示と同じ種別の絞り込み・並び替え・フィルター（コアの部品。タブの検索状態を変え、下の一覧もそれに従う） -->
+  <div class="cf-ctrl">
+    <type-filter />
+    <div class="cf-ctrl__spacer"></div>
+    <sort-button />
+    <filter-panel />
+  </div>
+
+  <media-provider class="cf-provider">
+    <template v-slot:default="{ items, totalCount, loading, error, requestItemRange }">
+      <div
+        class="cf-body"
+        @vue:mounted="bindProvider(items, totalCount, requestItemRange)"
+        @vue:updated="bindProvider(items, totalCount, requestItemRange)"
+      >
+        <div v-if="loading" class="cf-message">{{ t('coverflow.loading') }}</div>
+        <div v-else-if="error" class="cf-message cf-message--error">{{ error }}</div>
+        <div v-else-if="totalCount === 0" class="cf-message">{{ t('coverflow.empty') }}</div>
+        <template v-else>
+          <div
+            class="cf-stage"
+            :class="{ 'cf-stage--reflect': skinSettings.reflection !== false, 'cf-stage--dragging': dragging }"
+            :style="stageVars"
+            @vue:mounted="mountStage($event.el)"
+            @wheel.prevent="onWheel($event)"
+            @pointerdown="onPointerDown($event)"
+            @pointermove="onPointerMove($event)"
+            @pointerup="onPointerUp($event)"
+            @pointercancel="onPointerUp($event)"
+          >
+            <div class="cf-floor"></div>
+            <div class="cf-track">
+              <div
+                v-for="s in cfSlots"
+                :key="s.index"
+                class="cf-item"
+                :class="{ 'cf-item--center': s.center, 'cf-item--absent': !!s.absent }"
+                :style="s.style"
+                :data-index="s.index"
+                :data-media-id="s.item ? s.item.media_id : null"
+                @click="onItemClick(s)"
+                @dblclick="onItemDblClick(s)"
+                @contextmenu.prevent="onItemContextMenu(s, $event)"
+              >
+                <div class="cf-item__frame">
+                  <div v-if="s.item" class="cf-item__pic" :style="s.imgStyle">
+                    <img class="cf-item__img" :src="thumbSrc(s.item)" draggable="false" alt="" />
+                    <img
+                      v-if="s.hires"
+                      class="cf-item__img cf-item__img--hires"
+                      :src="thumbSrcLarge(s.item)"
+                      draggable="false"
+                      alt=""
+                      @load="onLargeLoad($event)"
+                      @error="$event.target.remove()"
+                    />
+                    <!-- 不在（ファイルが見つからない等）の印。理由は中央の情報行とツールチップで -->
+                    <span v-if="s.absent" class="cf-item__absent" :title="absentLabel(s.item)" role="img" :aria-label="absentLabel(s.item)">
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 14.6 13.4H1.4z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.2v3.4M8 11.6v.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </span>
+                  </div>
+                  <div v-else class="cf-item__skeleton"></div>
+                </div>
+              </div>
+            </div>
+            <button class="cf-nav cf-nav--prev" :title="t('coverflow.prev')" :aria-label="t('coverflow.prev')" @pointerdown.stop @click.stop="movePage(-1)">‹</button>
+            <button class="cf-nav cf-nav--next" :title="t('coverflow.next')" :aria-label="t('coverflow.next')" @pointerdown.stop @click.stop="movePage(1)">›</button>
+          </div>
+
+          <div class="cf-info">
+            <template v-if="centerItem">
+              <div class="cf-info__title" :title="centerItem.filename">{{ centerItem.filename }}</div>
+              <div class="cf-info__meta">
+                <span class="cf-info__badge">{{ typeLabel(centerItem) }}</span>
+                <span v-if="absentLabel(centerItem)" class="cf-info__badge cf-info__badge--absent">{{ absentLabel(centerItem) }}</span>
+                <span v-if="centerItem.width && centerItem.height">{{ centerItem.width }} × {{ centerItem.height }}</span>
+                <span v-if="centerItem.duration_ms">{{ formatDuration(centerItem.duration_ms) }}</span>
+                <span v-if="centerItem.rating" class="cf-info__rating">{{ '★'.repeat(centerItem.rating) }}</span>
+              </div>
+            </template>
+            <div v-else class="cf-info__title cf-info__title--empty">&nbsp;</div>
+          </div>
+
+          <div class="cf-scrubber">
+            <input
+              class="cf-scrubber__range"
+              type="range"
+              min="0"
+              :max="Math.max(0, totalCount - 1)"
+              step="1"
+              :value="target"
+              :aria-label="t('coverflow.scrubber')"
+              @input="onScrub($event)"
+            />
+            <span class="cf-scrubber__pos">{{ t('coverflow.position', { index: (target + 1).toLocaleString(), total: totalCount.toLocaleString() }) }}</span>
+          </div>
+          <div class="cf-hint">{{ t('coverflow.hint') }}</div>
+        </template>
+      </div>
+    </template>
+  </media-provider>
+
+  <!-- Skin 独自のプレーヤー（T164）。カバーフローの上に重ねる。外側（暗い所）のクリックで閉じる -->
+  <div v-if="player.open" class="cf-player" @click.self="closePlayer()">
+    <div class="cf-player__panel" :class="{ 'cf-player__panel--fullscreen': player.fullscreen }" @vue:mounted="mountPlayerPanel($event.el)">
+      <div
+        class="cf-player__body"
+        @wheel.prevent="onPlayerWheel($event)"
+        @mousemove="onPlayerMouseMove($event)"
+        @mouseleave="onPlayerMouseLeave()"
+        @dblclick="onPlayerDblClick($event)"
+      >
+        <!-- 上端にマウスを近づけたときだけ浮かぶ帯（デフォルトのビューアーと同じ）。ファイル名・ページ・ボタン -->
+        <div class="cf-player__top" :class="{ 'cf-player__top--show': player.topVisible }" @dblclick.stop>
+          <div class="cf-player__title" :title="player.item ? player.item.filename : ''">{{ player.item ? player.item.filename : '' }}</div>
+          <span v-if="player.kind === 'archive' && player.pages.length" class="cf-player__count">{{ t('coverflow.player.page', { page: pageLabel(), total: player.pages.length }) }}</span>
+          <button class="cf-player__icon" :title="t('coverflow.player.openDefault')" :aria-label="t('coverflow.player.openDefault')" data-act="open-default" @click="openPlayerInViewer()">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9 2h5v5M14 2 8 8M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="cf-player__icon" :title="player.fullscreen ? t('coverflow.player.exitFullscreen') : t('coverflow.player.fullscreen')" :aria-label="player.fullscreen ? t('coverflow.player.exitFullscreen') : t('coverflow.player.fullscreen')" data-act="fullscreen" @click="toggleFullscreen()">
+            <svg v-if="!player.fullscreen" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg v-else viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="cf-player__icon" :title="t('coverflow.player.close')" :aria-label="t('coverflow.player.close')" data-act="close" @click="closePlayer()">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <video
+          v-if="player.kind === 'video' && player.src"
+          class="cf-player__media"
+          :src="player.src"
+          preload="metadata"
+          @vue:mounted="mountPlayerVideo($event.el)"
+          @loadedmetadata="onVideoEvent($event)"
+          @timeupdate="onVideoEvent($event)"
+          @play="onVideoEvent($event)"
+          @pause="onVideoEvent($event)"
+          @ended="onVideoEvent($event)"
+          @error="onVideoEvent($event)"
+          @click="onVideoClick()"
+        ></video>
+        <img v-else-if="player.kind === 'image' && player.src" class="cf-player__media" :src="player.src" alt="" draggable="false" />
+        <!-- 書庫。見開きで 2 枚出すときは右綴じなら今のページを右に（デフォルトのビューアーと同じ） -->
+        <div v-else-if="player.kind === 'archive' && player.pageSrc" class="cf-player__pages-view" :class="{ 'cf-player__pages-view--spread': !!player.pageSrc2, 'cf-player__pages-view--rtl': readingRtl() }">
+          <img class="cf-player__media" :src="player.pageSrc" alt="" draggable="false" />
+          <img v-if="player.pageSrc2" class="cf-player__media" :src="player.pageSrc2" alt="" draggable="false" />
+        </div>
+
+        <div v-if="player.needsRemux" class="cf-player__notice" @dblclick.stop>
+          <p>{{ t('coverflow.player.needsRemux') }}</p>
+          <div class="cf-player__notice-actions">
+            <button class="cf-player__btn cf-player__btn--primary" data-act="remux" :disabled="player.remuxing" @click="remuxAndPlay()">{{ player.remuxing ? t('coverflow.player.remuxing') : t('coverflow.player.remux') }}</button>
+            <button class="cf-player__btn" @click="openPlayerInViewer()">{{ t('coverflow.player.openDefault') }}</button>
+          </div>
+        </div>
+        <div v-else-if="player.error" class="cf-player__notice cf-player__notice--error">{{ player.error }}</div>
+        <div v-else-if="player.loading" class="cf-player__spinner" :aria-label="t('coverflow.loading')"></div>
+
+        <!-- 前後のファイル（書庫でもファイル単位。ページは ← → キーと下のシークバー） -->
+        <button class="cf-player__side cf-player__side--prev" :title="t('coverflow.player.prev')" :aria-label="t('coverflow.player.prev')" data-act="prev" @dblclick.stop @click="playerStep(-1)">‹</button>
+        <button class="cf-player__side cf-player__side--next" :title="t('coverflow.player.next')" :aria-label="t('coverflow.player.next')" data-act="next" @dblclick.stop @click="playerStep(1)">›</button>
+      </div>
+
+      <div v-if="player.kind === 'video' && player.src" class="cf-player__controls">
+        <button class="cf-player__icon" :title="player.playing ? t('coverflow.player.pause') : t('coverflow.player.play')" :aria-label="player.playing ? t('coverflow.player.pause') : t('coverflow.player.play')" data-act="play" @click="togglePlay()">
+          <svg v-if="!player.playing" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>
+          <svg v-else viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.8" width="3" height="10.4" rx="0.8" fill="currentColor"/><rect x="9.5" y="2.8" width="3" height="10.4" rx="0.8" fill="currentColor"/></svg>
+        </button>
+        <span class="cf-player__time">{{ formatClock(player.current) }} / {{ formatClock(player.duration) }}</span>
+        <input class="cf-player__range cf-player__seek" type="range" min="0" :max="player.duration || 0" step="0.1" :value="player.current" :style="{ '--pct': (player.duration ? player.current / player.duration * 100 : 0) + '%' }" :aria-label="t('coverflow.player.seek')" @input="onSeekInput($event)" />
+        <button class="cf-player__icon" :title="player.muted ? t('coverflow.player.unmute') : t('coverflow.player.mute')" :aria-label="player.muted ? t('coverflow.player.unmute') : t('coverflow.player.mute')" data-act="mute" @click="toggleMute()">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path v-if="!player.muted && player.volume > 0" d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path v-else d="M10.5 6l4 4M14.5 6l-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <input class="cf-player__range cf-player__volume" type="range" min="0" max="1" step="0.01" :value="player.muted ? 0 : player.volume" :style="{ '--pct': (player.muted ? 0 : player.volume * 100) + '%' }" :aria-label="t('coverflow.player.volume')" @input="onVolumeInput($event)" />
+      </div>
+
+      <!-- 書庫: ページのシークバー（デフォルトのビューアーのページの帯と同じく、1 ページ目が左） -->
+      <div v-else-if="player.kind === 'archive' && player.pages.length" class="cf-player__controls" data-act="page-bar">
+        <button class="cf-player__icon" :title="player.spread ? t('coverflow.player.single') : t('coverflow.player.spread')" :aria-label="player.spread ? t('coverflow.player.single') : t('coverflow.player.spread')" :aria-pressed="player.spread" data-act="spread" @click="toggleSpread()">
+          <svg v-if="player.spread" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="4" y="2.5" width="8" height="11" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg v-else viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5c-1.6-1-3.6-1.3-6-1v10c2.4-.3 4.4 0 6 1M8 3.5c1.6-1 3.6-1.3 6-1v10c-2.4-.3-4.4 0-6 1M8 3.5v10" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="cf-player__time cf-player__pages">{{ pageLabel() }} / {{ player.pages.length }}</span>
+        <input
+          class="cf-player__range cf-player__seek"
+          type="range"
+          min="0"
+          :max="Math.max(0, player.pages.length - 1)"
+          step="1"
+          :value="player.page"
+          :style="{ '--pct': (player.pages.length > 1 ? player.page / (player.pages.length - 1) * 100 : 100) + '%' }"
+          :aria-label="t('coverflow.player.pageSeek')"
+          @input="onPageInput($event)"
+          @change="onPageChange($event)"
+        />
+      </div>
+    </div>
+  </div>
+</div>

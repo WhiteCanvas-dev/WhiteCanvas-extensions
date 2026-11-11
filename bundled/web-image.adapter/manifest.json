@@ -1,0 +1,12 @@
+{
+  "id": "web-image.adapter",
+  "name": "Web Image Adapter",
+  "description": "直リンク画像 URL のブックマークに _web_content_type を設定する。",
+  "author": "WhiteCanvas Dev",
+  "version": "1.0.2",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": ["metadata:write", "thumb:write", "http:get"],
+  "hooks": ["web-bookmark:registered"],
+  "entry": { "js": "plugins/main.js" }
+}

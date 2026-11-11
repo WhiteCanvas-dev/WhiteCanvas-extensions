@@ -1,0 +1,88 @@
+html, body, #app {
+  height: 100%;
+  margin: 0;
+}
+
+.cf-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 38%, color-mix(in srgb, var(--skin-accent) 10%, transparent), transparent 70%),
+    var(--skin-bg-base);
+  color: var(--skin-text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  outline: none;
+}
+
+.cf-bar {
+  flex-shrink: 0;
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--skin-border) 70%, transparent);
+}
+
+.cf-burger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--skin-text-secondary);
+  cursor: pointer;
+}
+.cf-burger:hover,
+.cf-burger--open {
+  background: var(--skin-bg-elevated);
+  color: var(--skin-text-primary);
+}
+
+.cf-search {
+  width: min(420px, 48vw);
+}
+
+/* 種別・並び替え・フィルターの列（見た目の上書きは 02-ctrl.css）。種別をアイコンだけにしたので幅は足りる前提で、
+   ツールチップが列の下にはみ出せるよう overflow は切らず、下の舞台より手前に重ねる */
+.cf-ctrl {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  height: 52px;
+  padding: 0 14px;
+}
+.cf-ctrl__spacer {
+  flex: 1;
+  min-width: 12px;
+}
+
+.cf-provider {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.cf-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.cf-message {
+  margin: auto;
+  padding: 24px;
+  color: var(--skin-text-secondary);
+  text-align: center;
+}
+.cf-message--error {
+  color: var(--wc-color-danger, #e05050);
+}

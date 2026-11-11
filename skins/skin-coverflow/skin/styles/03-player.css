@@ -1,0 +1,336 @@
+/* ── Skin 独自のプレーヤー（T164） ─────────────────────────────────
+   カバーフローの上に暗い幕を敷き、画面の 6 割ほどのパネルを中央に重ねる。全画面ではパネルだけが画面いっぱいになる */
+.cf-root {
+  position: relative;
+}
+
+.cf-player {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.cf-player__panel {
+  display: flex;
+  flex-direction: column;
+  width: 60%;
+  height: 60%;
+  min-width: 420px;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 12px;
+  background: var(--skin-bg-surface);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+/* 全画面: パネルだけが画面いっぱいになるので、枠と角を消して背景を黒に */
+.cf-player__panel:fullscreen,
+.cf-player__panel--fullscreen {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background: #000;
+}
+
+/* 上端に浮かぶ帯（デフォルトのビューアーと同じく、上端にマウスを近づけたときだけ出す） */
+.cf-player__top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 52px;
+  padding: 0 10px 12px 18px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.4) 60%, transparent);
+  color: #f0f0f0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.cf-player__top--show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.cf-player__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cf-player__count {
+  color: rgba(240, 240, 240, 0.7);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-player__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--skin-text-secondary);
+  cursor: pointer;
+}
+.cf-player__top .cf-player__icon {
+  color: rgba(240, 240, 240, 0.82);
+}
+.cf-player__top .cf-player__icon:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.cf-player__icon:hover {
+  background: color-mix(in srgb, var(--skin-text-primary) 10%, transparent);
+  color: var(--skin-text-primary);
+}
+.cf-player__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cf-player__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+/* 画像・書庫のページは枠いっぱいに縦横比のまま収める（小さい画像も拡大する）。max-width / max-height だけだと
+   縮めるだけで拡大しないので、全画面で漫画のような画面より小さいページの高さが埋まらない（デフォルトのビューアーの
+   .vw-image と同じ指定） */
+.cf-player__media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* 書庫のページ。見開きは 2 枚を中央で突き合わせて並べ、右綴じは今のページを右に */
+.cf-player__pages-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.cf-player__pages-view--rtl {
+  flex-direction: row-reverse;
+}
+/* 見開き: 高さを枠いっぱいにし、幅は縦横比から決めて半分までに抑える（2 枚を中央で突き合わせる。.vw-spread__page と同じ） */
+.cf-player__pages-view--spread {
+  gap: 2px;
+}
+.cf-player__pages-view--spread .cf-player__media {
+  width: auto;
+  height: 100%;
+  max-width: 50%;
+}
+
+video.cf-player__media {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.cf-player__notice {
+  position: absolute;
+  max-width: 80%;
+  padding: 16px 20px;
+  border: 1px solid var(--skin-border);
+  border-radius: 10px;
+  background: var(--skin-bg-elevated);
+  color: var(--skin-text-primary);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+.cf-player__notice p {
+  margin: 0 0 12px;
+}
+.cf-player__notice--error {
+  color: var(--wc-color-danger, #e05050);
+}
+
+.cf-player__notice-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.cf-player__btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--skin-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.cf-player__btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--skin-text-primary) 8%, transparent);
+}
+.cf-player__btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cf-player__btn--primary {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent);
+  color: #fff;
+}
+.cf-player__btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--skin-accent) 85%, #fff);
+}
+
+.cf-player__spinner {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border: 3px solid color-mix(in srgb, #fff 20%, transparent);
+  border-top-color: var(--skin-accent);
+  border-radius: 50%;
+  animation: cf-spin 0.8s linear infinite;
+}
+@keyframes cf-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 前後のアイテム / ページ。マウスを乗せたときだけ出す */
+.cf-player__side {
+  position: absolute;
+  top: 50%;
+  width: 40px;
+  height: 64px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+.cf-player__body:hover .cf-player__side {
+  opacity: 1;
+}
+.cf-player__side:hover {
+  color: #fff;
+}
+.cf-player__side--prev { left: 10px; }
+.cf-player__side--next { right: 10px; }
+
+/* 動画の操作バー（細く・無機質に。映像と同じ黒の地に、細い線のシークバーと音量） */
+.cf-player__controls {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  background: #000;
+  color: rgba(240, 240, 240, 0.85);
+}
+
+.cf-player__controls .cf-player__icon {
+  width: 28px;
+  height: 28px;
+  color: rgba(240, 240, 240, 0.78);
+}
+.cf-player__controls .cf-player__icon:hover {
+  background: transparent;
+  color: #fff;
+}
+.cf-player__controls .cf-player__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cf-player__time {
+  min-width: 92px;
+  color: rgba(240, 240, 240, 0.6);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* 細い線のスライダー。--pct（再生位置 / 音量の割合）までをアクセント色、残りを薄い白で塗る。
+   つまみは普段は出さず、乗せたとき・動かしているときだけ小さく出す */
+.cf-player__range {
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.cf-player__range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--skin-accent) var(--pct, 0%), rgba(255, 255, 255, 0.18) var(--pct, 0%));
+  transition: height 0.12s;
+}
+.cf-player__range:hover::-webkit-slider-runnable-track,
+.cf-player__range:active::-webkit-slider-runnable-track {
+  height: 3px;
+}
+.cf-player__range::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.12s;
+  -webkit-appearance: none;
+}
+.cf-player__range:hover::-webkit-slider-thumb,
+.cf-player__range:active::-webkit-slider-thumb,
+.cf-player__range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.cf-player__range:focus {
+  outline: none;
+}
+
+.cf-player__seek {
+  flex: 1;
+}
+
+.cf-player__volume {
+  width: 80px;
+}
+
+/* 全画面中も操作バーは映像と同じ黒の地 */
+.cf-player__panel:fullscreen .cf-player__controls {
+  background: #000;
+}

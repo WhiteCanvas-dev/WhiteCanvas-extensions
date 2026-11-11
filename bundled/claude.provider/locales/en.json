@@ -1,0 +1,8 @@
+{
+  "claudeProvider.label": "Claude (Anthropic)",
+  "claudeProvider.noApiKey": "Claude API key is not set (Settings → Extension → Claude Provider)",
+  "claudeProvider.httpError": "Anthropic API error (HTTP {status}): {message}",
+  "claudeProvider.streamError": "Anthropic API stream error: {message}",
+  "claudeProvider.refused": "The response was declined for safety reasons ({category}){explanation}",
+  "claudeProvider.promptNote": "The instructions sent to the AI (system prompt) are shared by all providers and configured in AI Chat (Settings → Extension → AI Chat: default prompt and additions). This provider only converts those instructions and the conversation into this API's format; it has no prompt of its own."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "niconico.adapter",
+  "name": "ニコニコ Adapter",
+  "description": "ニコニコ動画 URL の動画情報を web-bookmark に提供するアダプター。",
+  "author": "WhiteCanvas Dev",
+  "version": "1.1.2",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": ["media:write"],
+  "hooks": ["app-started", "web-bookmark:registered"],
+  "entry": { "js": "plugins/main.js" },
+  "dependsOn": ["web-bookmark"],
+  "group": "web-bookmark",
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"12\" cy=\"12\" r=\"9\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8.5 14c.8 1.5 2 2.5 3.5 2.5s2.7-1 3.5-2.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><circle cx=\"9.5\" cy=\"10.5\" r=\"1.2\" fill=\"currentColor\"/><circle cx=\"14.5\" cy=\"10.5\" r=\"1.2\" fill=\"currentColor\"/></svg>"
+}

@@ -1,0 +1,169 @@
+.arc-shelf-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  /* 左右パディングは持たない。.arc-shelf-grid の棚板背景を全幅で見せるため。
+     本の並びの左右余白は JS 側（_VS_SIDE_PAD）でオフセットする */
+  padding: 4px 0 24px;
+}
+
+/* ── 棚グリッド（棚板は repeating-linear-gradient で表現） ────────────
+   書影の下端がちょうど各行の境界（rowH = --arc-slot-h - 70px）に来るよう
+   レイアウトしているため、影バンドをその境界を中心に±10pxで配置する。
+   境界より手前（本の内側）の半分は本の画像で隠れ、境界より奥（隙間側）の
+   半分だけが見えることで「本の底が棚板に少しめり込んでいる」ように見える。
+   タイトルはさらにその奥（棚板の下）に表示する（.arc-book__title 参照） */
+.arc-shelf-grid {
+  position: relative;
+  margin-top: 6px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--arc-slot-h) - 80px),
+    var(--skin-shelf-shadow, rgba(255, 255, 255, 0.35)) calc(var(--arc-slot-h) - 80px),
+    var(--skin-shelf-shadow, rgba(255, 255, 255, 0.35)) calc(var(--arc-slot-h) - 60px),
+    var(--skin-shelf-lip, rgba(255, 255, 255, 0.85)) calc(var(--arc-slot-h) - 60px),
+    var(--skin-shelf-lip, rgba(255, 255, 255, 0.85)) calc(var(--arc-slot-h) - 54px),
+    transparent calc(var(--arc-slot-h) - 54px),
+    transparent var(--arc-slot-h)
+  );
+  /* repeating-linear-gradient は最後のストップ位置（--arc-slot-h）を1単位として
+     それ自体が背景領域いっぱいに無限リピートする。background-size/background-repeat を
+     重ねて指定すると二重にタイリングされ2段目以降が崩れる（実際に発生した不具合）ため、
+     指定しない */
+}
+
+.arc-book {
+  display: flex;
+  flex-direction: column;
+}
+.arc-book__cover {
+  position: relative;
+  aspect-ratio: 1 / 1.45;
+  border-radius: 2px 4px 4px 2px;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.1);
+  transition: transform 0.12s, box-shadow 0.12s;
+  /* 棚に落ちる影（浮いている感）+ 縁のハイライト・右端の厚み影（表紙が
+     少し立体を持っているように見せる） */
+  box-shadow:
+    0 8px 14px rgba(0, 0, 0, 0.4),
+    0 2px 3px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset -5px 0 6px rgba(0, 0, 0, 0.28);
+}
+.arc-book__cover:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 12px 18px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.15),
+    inset -5px 0 6px rgba(0, 0, 0, 0.28);
+}
+/* ページの小口（表紙の厚み）を右端にちらっと見せる。
+   1枚1枚のページを横から見た断面なので、縞は縦線（|||）にする */
+.arc-book__cover::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 0;
+  bottom: 1px;
+  width: 6px;
+  background:
+    repeating-linear-gradient(to right, #efe6d0 0 1.5px, #d9cba9 1.5px 2px),
+    linear-gradient(to right, transparent, rgba(0, 0, 0, 0.15));
+  box-shadow: inset 1px 0 1px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+/* 選択中（右パネル表示対象）のハイライト */
+.arc-book__cover--selected {
+  outline: 2px solid var(--skin-accent, #8d6e63);
+  outline-offset: 2px;
+}
+
+/* 3D傾き演出: 上端が奥（画面奥）へ少し倒れ込む rotateX + perspective。
+   transform は要素ごとに異なる角度を inline style で持たせている
+   （bookTilt()）ため、hover 時に打ち消すには !important が必要 */
+.arc-book__cover--3d {
+  transform-origin: bottom center;
+}
+.arc-book__cover--3d:hover {
+  transform: translateY(-4px) perspective(420px) rotateX(0deg) !important;
+}
+.arc-book__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.arc-book__title {
+  /* 木目・写真背景によっては文字色との相性が悪く読めなくなるため、
+     テーマの文字色ではなくテーマと反対色のチップ（明テーマ=半透明黒地に白文字、
+     暗テーマ=半透明白地に黒文字）で常に読めるようにする */
+  /* 書影の下・棚板のさらに下に表示する。棚板の可視部分（下端から16px）より
+     手前に来ないよう margin-top を確保し、次の行のアイテムと混同しないよう
+     行間（_VS_ROW_GAP）側にも十分な余白を残している。
+     1行省略表示（はみ出しはマウスオーバーで .arc-book の
+     data-tooltip-instant から全文を表示する） */
+  box-sizing: border-box;
+  height: 24px;
+  margin: 20px auto 0;
+  max-width: 100%;
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--skin-title-bg, rgba(0, 0, 0, 0.55));
+  color: var(--skin-title-text, #ffffff);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.arc-book__skeleton {
+  width: 100%;
+  aspect-ratio: 1 / 1.45;
+  border-radius: 3px;
+  background: linear-gradient(100deg, rgba(255,255,255,0.15) 30%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0.15) 70%);
+  background-size: 200% 100%;
+  animation: arc-shimmer 1.4s infinite;
+}
+@keyframes arc-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+.arc-book__fav {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  appearance: none;
+  border: none;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.6);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s, transform 0.12s;
+}
+.arc-book__cover:hover .arc-book__fav,
+.arc-book__fav--active {
+  opacity: 1;
+}
+.arc-book__fav--active {
+  color: var(--skin-star-color, #f5c518);
+}
+.arc-book__fav:hover {
+  transform: scale(1.15);
+}

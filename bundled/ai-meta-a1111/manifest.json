@@ -1,0 +1,53 @@
+{
+  "id": "ai-meta-a1111",
+  "name": "AI Meta — Stable Diffusion / A1111",
+  "description": "Stable Diffusion / Automatic1111 形式の PNG メタデータ（プロンプト・モデル・生成パラメータ）を抽出し、FTS5 検索に登録します。",
+  "author": "WhiteCanvas Dev",
+  "version": "1.4.0",
+  "minAppVersion": "0.1.0",
+  "type": "plugin",
+  "permissions": ["media:read", "media:write", "metadata:write"],
+  "entry": "plugins/main.js",
+  "panelStyle": "panel.css",
+  "hooks": ["media-indexed"],
+  "capabilities": [
+    "ai-meta:image/png"
+  ],
+  "fileTypes": {
+    "image": ["png"]
+  },
+  "group": "ai",
+  "tags": ["ai", "stable-diffusion", "a1111", "prompt", "metadata"],
+  "settings": {
+    "collapse_prompt": {
+      "type": "boolean",
+      "label": "長文プロンプトを折りたたみ表示",
+      "default": false
+    },
+    "show_escaped_paren": {
+      "type": "boolean",
+      "label": "エスケープされた括弧 \\( \\) を強調表示",
+      "default": true,
+      "description": "artoria pendragon \\(lancer\\) のようにキャラクター名等に含まれる文字通りの括弧を緑で強調します（Structured Dataのみ。Source Textには影響しません）"
+    },
+    "show_paren_weight": {
+      "type": "boolean",
+      "label": "重み付け構文 ( ) をバッジ表示",
+      "default": true,
+      "description": "OFFにすると (word:1.4) の括弧・数値を消してフラットなバッジにします（Structured Dataのみ。Source Textには影響しません）"
+    },
+    "show_lora_highlight": {
+      "type": "boolean",
+      "label": "LoRA/Embedding の強調表示",
+      "default": true,
+      "description": "OFFにすると <lora:name:0.8> を通常のグレーバッジにします（Structured Dataのみ。Source Textには影響しません）"
+    },
+    "show_lora_weight": {
+      "type": "boolean",
+      "label": "LoRA/Embedding の重みをバッジ表示",
+      "default": true,
+      "description": "OFFにすると <lora:name:0.8> の :0.8 部分だけ消します（Structured Dataのみ。Source Textには影響しません）"
+    }
+  },
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M3 9l3-5h12l3 5-9 11L3 9z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M3 9h18M8 4l1.5 5M16 4l-1.5 5M12 4v5\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>"
+}

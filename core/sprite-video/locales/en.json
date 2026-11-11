@@ -1,0 +1,7 @@
+{
+  "sprite.regenerateLabel": "Regenerate Sprite",
+  "sprite.successTitle":    "Sprite Generated",
+  "sprite.failureTitle":    "Sprite Generation Failed",
+  "sprite.errorNoPath":     "Could not get file path",
+  "sprite.errorNoDir":      "Could not get sprite directory"
+}

@@ -1,0 +1,50 @@
+{
+  "id": "wd.tagger",
+  "name": "WD Tagger v3",
+  "description": "SmilingWolf の WD v3 系タガー（Danbooru 形式タグの分類器・ONNX）をローカルで推論し、ai-tagger に tagger:wd.* として提供する。モデルと ONNX Runtime は初回利用時にダウンロードする（GPU 不要）。",
+  "author": "WhiteCanvas Dev",
+  "version": "0.1.1",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "runtime": "hybrid",
+  "permissions": [],
+  "provides": ["tagger:wd.info", "tagger:wd.tag", "wd.tagger.models"],
+  "hooks": ["settings-changed"],
+  "entry": { "js": "plugins/main.js" },
+  "nativeEntry": { "windows": "bin/windows/plugin.exe" },
+  "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
+  "dependsOn": ["ai-tagger"],
+  "group": "ai-tagger",
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M4 5.5A1.5 1.5 0 0 1 5.5 4h5.9a1.5 1.5 0 0 1 1.06.44l7.1 7.1a1.5 1.5 0 0 1 0 2.12l-5.9 5.9a1.5 1.5 0 0 1-2.12 0l-7.1-7.1A1.5 1.5 0 0 1 4 11.4V5.5z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M7.5 8.5h2M7.5 11h4\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>",
+  "settings": {
+    "about": {
+      "type": "info",
+      "label": "モデルについて",
+      "i18nKey": "wdTagger.about",
+      "collapsible": true
+    },
+    "model": {
+      "type": "select",
+      "label": "使用するモデル",
+      "default": "wd-vit-tagger-v3",
+      "optionsFrom": {
+        "api": "wd.tagger.models",
+        "path": "models",
+        "value": "id",
+        "label": "label"
+      },
+      "description": "未ダウンロードのモデルを選ぶと（自動ダウンロードが ON なら）ダウンロードを始める。進捗と完了は通知センターに出る"
+    },
+    "auto_download": {
+      "type": "boolean",
+      "label": "モデルと ONNX Runtime を初回利用時に自動でダウンロードする",
+      "default": true,
+      "description": "OFF のときは未ダウンロードのモデルでの実行はエラーになる"
+    },
+    "threads": {
+      "type": "number",
+      "label": "推論スレッド数（0 で自動）",
+      "default": 0
+    }
+  }
+}

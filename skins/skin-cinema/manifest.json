@@ -1,0 +1,85 @@
+{
+  "id": "skin-cinema",
+  "name": "Cinema",
+  "version": "0.6.3",
+  "minAppVersion": "0.1.0",
+  "description": "動画コレクション向け Netflix スタイルスキン",
+  "author": "WhiteCanvas",
+  "type": "skin",
+  "layout": {"iconRail": false, "leftPanel": true, "rightPanel": false},
+  "settings": {
+    "color_theme": {
+      "type": "theme",
+      "label": "カラーテーマ",
+      "default": "theater",
+      "options": {
+        "theater": {
+          "label": "シアター",
+          "vars": {
+            "--skin-accent":         "#e53935",
+            "--skin-bg-base":        "#0a0a0a",
+            "--skin-bg-surface":     "#111111",
+            "--skin-bg-elevated":    "#1a1a1a",
+            "--skin-text-primary":   "#f0f0f0",
+            "--skin-text-secondary": "#888888",
+            "--skin-border":         "#222222"
+          }
+        },
+        "amber": {
+          "label": "アンバー",
+          "vars": {
+            "--skin-accent":         "#ffb300",
+            "--skin-bg-base":        "#0a0900",
+            "--skin-bg-surface":     "#110f00",
+            "--skin-bg-elevated":    "#1a1800",
+            "--skin-text-primary":   "#f0ead0",
+            "--skin-text-secondary": "#807040",
+            "--skin-border":         "#221e00"
+          }
+        },
+        "neon": {
+          "label": "ネオン",
+          "vars": {
+            "--skin-accent":         "#00e676",
+            "--skin-bg-base":        "#050510",
+            "--skin-bg-surface":     "#0a0a1a",
+            "--skin-bg-elevated":    "#12122a",
+            "--skin-text-primary":   "#e0e0f0",
+            "--skin-text-secondary": "#606080",
+            "--skin-border":         "#1a1a2a"
+          }
+        }
+      }
+    },
+    "thumb_size": {
+      "type": "select",
+      "display": "segment",
+      "label": "サムネイルサイズ",
+      "default": "m",
+      "options": [
+        { "label": "S", "value": "s" },
+        { "label": "M", "value": "m" },
+        { "label": "L", "value": "l" }
+      ]
+    },
+    "shelf_max_items": {
+      "type": "number",
+      "label": "シェルフ最大表示件数",
+      "default": 200,
+      "min": 1,
+      "max": 1000
+    },
+    "shelf_click_opens_detail": {
+      "type": "toggle",
+      "label": "サムネのシングルクリックで詳細を開く",
+      "default": false
+    },
+    "hover_zoom_enabled": {
+      "type": "toggle",
+      "label": "マウスオーバーでズーム",
+      "default": true
+    }
+  },
+  "mediaFilter": { "mediaType": "has_video" },
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"24\" height=\"24\" rx=\"3\" fill=\"#0a0a0a\"/><polygon points=\"9,7 19,12 9,17\" fill=\"#e53935\"/></svg>"
+}

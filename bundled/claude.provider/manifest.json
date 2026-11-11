@@ -1,0 +1,71 @@
+{
+  "id": "claude.provider",
+  "name": "Claude Provider",
+  "description": "Anthropic Messages API（Claude）を ai-chat のプロバイダーとして提供する。ストリーミング・ツール呼び出し・画像入力に対応。",
+  "author": "WhiteCanvas Dev",
+  "version": "0.1.3",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": [
+    "net:fetch"
+  ],
+  "provides": [
+    "ai-provider:claude.info",
+    "ai-provider:claude.models",
+    "ai-provider:claude.chat"
+  ],
+  "hooks": [],
+  "entry": {
+    "js": "plugins/main.js"
+  },
+  "locales": {
+    "ja": "locales/ja.json",
+    "en": "locales/en.json"
+  },
+  "dependsOn": ["ai-chat"],
+  "group": "ai-chat",
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>",
+  "settings": {
+    "prompt_note": {
+      "type": "info",
+      "label": "システムプロンプトについて",
+      "i18nKey": "claudeProvider.promptNote",
+      "collapsible": false
+    },
+    "api_key": {
+      "type": "secret",
+      "label": "API キー（Anthropic）",
+      "default": "",
+      "placeholder": "sk-ant-..."
+    },
+    "model": {
+      "type": "select",
+      "label": "既定のモデル",
+      "default": "claude-opus-5-5",
+      "optionsFrom": {
+        "api": "ai-provider:claude.models",
+        "path": "models",
+        "value": "id",
+        "label": "label"
+      },
+      "placeholder": "claude-opus-5-5",
+      "description": "API キーを保存すると一覧を取得する（↻ で再取得、✎ で手入力）。ai-chat のパネルで選び直したモデルはパネル側に記憶される"
+    },
+    "max_tokens": {
+      "type": "number",
+      "label": "最大出力トークン数（max_tokens）",
+      "default": 16000
+    },
+    "base_url": {
+      "type": "string",
+      "label": "ベース URL",
+      "default": "https://api.anthropic.com",
+      "description": "通常は変更不要。Anthropic 互換のゲートウェイやプロキシを使う場合に変更する"
+    },
+    "api_version": {
+      "type": "string",
+      "label": "anthropic-version ヘッダー",
+      "default": "2026-10-21"
+    }
+  }
+}

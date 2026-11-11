@@ -1,0 +1,11 @@
+{
+  "wdTagger.label": "WD Tagger v3",
+  "wdTagger.about": "SmilingWolf 氏の WD v3 系タガー（Apache-2.0）をローカルで推論します。モデル（約 380 MB〜1.3 GB）と ONNX Runtime（約 80 MB）は初回利用時に Hugging Face / GitHub からダウンロードし、プロファイルの ext-data/wd.tagger/ に保存します（Extension を更新しても消えません）。GPU は使いません（CPU 推論。1 枚あたり数百 ms〜数秒）。\n\n- WD ViT v3: 軽量・既定\n- WD ConvNeXt v3 / SwinV2 v3: 中間\n- WD EVA02-Large v3: 高精度・大（1.3 GB、CPU では遅い）",
+  "wdTagger.model.downloaded": "（ダウンロード済み）",
+  "wdTagger.model.downloading": "（ダウンロード中 {pct}%）",
+  "wdTagger.model.notDownloaded": "（未ダウンロード・{mb} MB）",
+  "wdTagger.download.title": "モデル「{label}」をダウンロードしています",
+  "wdTagger.download.body": "約 {mb} MB{runtime}。完了すると通知が出ます{reason}",
+  "wdTagger.download.runtime": "（先に ONNX Runtime {version} 約 80 MB も取得）",
+  "wdTagger.download.reasonSettings": "（設定でモデルを選んだため）"
+}

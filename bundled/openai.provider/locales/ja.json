@@ -1,0 +1,7 @@
+{
+  "openaiProvider.httpError": "API エラー (HTTP {status}): {message}",
+  "openaiProvider.streamError": "API のストリームでエラー: {message}",
+  "openaiProvider.noBaseUrl": "ベース URL が設定されていません（設定 → Extension → OpenAI Compatible Provider）",
+  "openaiProvider.refused": "コンテンツフィルターにより応答が打ち切られました",
+  "openaiProvider.promptNote": "AI に渡す指示（システムプロンプト）はプロバイダーごとではなく、AI Chat 側の設定で全プロバイダー共通です（設定 → Extension → AI Chat の「既定のシステムプロンプト」と「追記分」）。このプロバイダーは、その指示と会話をこの API の形式に変換して送るだけで、独自のプロンプトは持ちません。"
+}

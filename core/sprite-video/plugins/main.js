@@ -1,0 +1,328 @@
+// ────────────────────────────────────────────────────────────
+// sprite-video: シークバープレビュー用スプライトシート生成
+//   - サムネイル: 160×90 px / 10列グリッド
+//   - GPU デコード有効（失敗時 CPU フォールバック）
+//   - 出力: {frame_dir}/sprite.webp + {frame_dir}/sprite.vtt
+// ────────────────────────────────────────────────────────────
+
+var THUMB_W = 160;
+var THUMB_H = 90;
+var COLS    = 10;
+
+app.i18n.registerLocale('ja', {
+  'sprite.regenerateLabel':    'スプライトを再生成',
+  'sprite.generatingTitle':    'スプライトを生成中',
+  'sprite.generatingBody':     'シークバープレビュー用の画像を生成しています',
+  'sprite.successTitle':       'スプライト生成完了',
+  'sprite.failureTitle':       'スプライト生成失敗',
+  'sprite.errorNoPath':        'ファイルパスを取得できませんでした',
+  'sprite.errorNoDir':         'スプライトディレクトリを取得できませんでした',
+  'sprite.statusGenerated':    '生成済み',
+  'sprite.statusNotGenerated': '未生成',
+  'sprite.extensionName':      'シークプレビュー',
+});
+app.i18n.registerLocale('en', {
+  'sprite.regenerateLabel':    'Regenerate Sprite',
+  'sprite.generatingTitle':    'Generating Sprite',
+  'sprite.generatingBody':     'Building seekbar preview images…',
+  'sprite.successTitle':       'Sprite Generated',
+  'sprite.failureTitle':       'Sprite Generation Failed',
+  'sprite.errorNoPath':        'Could not get file path',
+  'sprite.errorNoDir':         'Could not get sprite directory',
+  'sprite.statusGenerated':    'Generated',
+  'sprite.statusNotGenerated': 'Not generated',
+  'sprite.extensionName':      'Seek Preview',
+});
+
+// ── プレビューオーバーレイ（生成済みバッジ） ─────────────────────
+var currentMediaId = null;
+var currentSource = 'panel'; // 'panel'（右パネル） | 'viewer'（ビューアー）
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// Extension アイコン（manifest.json の icon と同じ図案。currentColor で塗り分けを継承）
+var BADGE_ICON = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+  '<rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/>' +
+  '<path d="M9 9.5l5-3v6l-5-3z" fill="currentColor"/>' +
+'</svg>';
+
+// 現在フォーカス中のメディアがスプライト生成済みならバッジを表示する
+function renderBadge(mediaId) {
+  if (!mediaId) { app.ui.clearPreviewOverlay(); return; }
+  // show_in_viewer 未設定（null）はデフォルト false として扱う。true 明示時のみ表示。
+  if (currentSource === 'viewer' && app.settings.get('show_in_viewer') !== true) {
+    app.ui.clearPreviewOverlay();
+    return;
+  }
+  if (app.settings.get('show_badge') === false) { app.ui.clearPreviewOverlay(); return; }
+  var media = app.media.get(mediaId);
+  if (!media || media.media_type !== 'video') { app.ui.clearPreviewOverlay(); return; }
+
+  // 未生成でもバッジは消さず、トーンダウン（薄いグレー）で「未生成」と分かるようにする
+  var exists = app.thumb.fileExists(mediaId, 'sprite.webp');
+  var position = app.settings.get('position') || 'bottom-right';
+  var statusLabel = exists ? app.i18n.t('sprite.statusGenerated') : app.i18n.t('sprite.statusNotGenerated');
+  var tooltip = esc(app.i18n.t('sprite.extensionName')) + '：' + esc(statusLabel);
+  var bgColor = exists ? 'rgba(46,158,91,0.85)' : 'rgba(255,255,255,0.22)';
+  // ネイティブ title 属性はウィンドウ端で自動折り返され縦長になるため使わない。
+  // data-tooltip + CSS ::after の自前ツールチップは white-space:nowrap で横長を維持し、
+  // 画面外にはみ出すことを許容する。position に応じて向きを決め、なるべく画面内に収める。
+  var vAnchor = position.indexOf('top') === 0 ? 'top: 100%; margin-top: 4px;' : 'bottom: 100%; margin-bottom: 4px;';
+  var hAnchor = position.indexOf('left') !== -1 ? 'left: 0;' : 'right: 0;';
+  var html =
+    '<style>' +
+      '.sv-badge{display:flex;align-items:center;justify-content:center;' +
+      'width:20px;height:20px;border-radius:50%;background:' + bgColor + ';' +
+      'color:#fff;position:relative;}' +
+      '.sv-badge[data-tooltip]:hover::after{content:attr(data-tooltip);position:absolute;' +
+      vAnchor + hAnchor +
+      'padding:4px 8px;background:rgba(0,0,0,0.9);color:#fff;font-size:11px;' +
+      'white-space:nowrap;border-radius:4px;pointer-events:none;z-index:20;}' +
+    '</style>' +
+    '<div class="sv-badge" data-tooltip="' + tooltip + '">' + BADGE_ICON + '</div>';
+  app.ui.setPreviewOverlay({ position: position, html: html });
+}
+
+// ── ユーティリティ ───────────────────────────────────────────
+
+function pad2(n) { return n < 10 ? '0' + n : String(n); }
+function pad3(n) { return n < 10 ? '00' + n : n < 100 ? '0' + n : String(n); }
+function pad4(n) { return n < 10 ? '000' + n : n < 100 ? '00' + n : n < 1000 ? '0' + n : String(n); }
+
+// 秒を VTT タイムスタンプ形式（HH:MM:SS.mmm）に変換
+function toVttTime(sec) {
+  var h  = Math.floor(sec / 3600);
+  var m  = Math.floor((sec % 3600) / 60);
+  var s  = Math.floor(sec % 60);
+  var ms = Math.round((sec - Math.floor(sec)) * 1000);
+  return pad2(h) + ':' + pad2(m) + ':' + pad2(s) + '.' + pad3(ms);
+}
+
+// ffprobe の上限。長さの取得はファイル先頭（mp4 は moov）を読むだけなので通常 1 秒未満。
+// 超えたらコアが ffprobe を止めて失敗にする（video-contact-sheet と同じ 30 秒。T142）
+var PROBE_TIMEOUT_MS = 30000;
+
+// ffprobe で動画の長さ（秒）を取得
+function probeDuration(filePath) {
+  var result = app.ffmpeg.exec(
+    ['-v', 'quiet', '-print_format', 'json', '-show_entries', 'format=duration', filePath],
+    { binary: 'ffprobe', timeout_ms: PROBE_TIMEOUT_MS }
+  );
+  if (!result || result.exit_code !== 0) return 0;
+  try {
+    var info = JSON.parse(result.stdout);
+    var d = parseFloat(info.format && info.format.duration);
+    return isNaN(d) ? 0 : d;
+  } catch (e) { return 0; }
+}
+
+// 動画の長さに応じたサムネイル抽出間隔（秒）
+// 最大フレーム数を ~200 枚に収める
+function calcInterval(durationSec) {
+  if (durationSec < 120)  return 2;   // 2分未満: 2秒間隔
+  if (durationSec < 600)  return 5;   // 10分未満: 5秒間隔
+  if (durationSec < 3600) return 10;  // 1時間未満: 10秒間隔
+  return 30;                           // 1時間以上: 30秒間隔
+}
+
+// WebVTT ファイル内容を生成
+// 各エントリで sprite.webp の切り出し領域 (#xywh) を指定する
+function buildVtt(mediaId, interval, frameCount) {
+  var lines = ['WEBVTT', ''];
+  var baseUrl = 'http://thumb.localhost/media/' + mediaId + '/sprite.webp';
+  for (var i = 0; i < frameCount; i++) {
+    var startSec = i * interval;
+    var endSec   = (i + 1) * interval;
+    var col = i % COLS;
+    var row = Math.floor(i / COLS);
+    lines.push(toVttTime(startSec) + ' --> ' + toVttTime(endSec));
+    lines.push(baseUrl + '#xywh=' + (col * THUMB_W) + ',' + (row * THUMB_H) + ',' + THUMB_W + ',' + THUMB_H);
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+// ── スプライト生成 ────────────────────────────────────────────
+
+function generateSprite(mediaId) {
+  var fileInfo = app.media.getFilePath(mediaId);
+  if (!fileInfo || !fileInfo.path) {
+    return { ok: false, code: 'file_not_found', error: app.i18n.t('sprite.errorNoPath') };
+  }
+
+  var durationSec = probeDuration(fileInfo.path);
+  // code はコアが翻訳して出す理由（api-reference §キューの失敗の理由）。error は原文（技術的な補足）
+  if (durationSec <= 0) return { ok: false, code: 'video_probe_failed', error: 'ffprobe: duration not found' };
+
+  var interval   = calcInterval(durationSec);
+  var frameCount = Math.ceil(durationSec / interval);
+  var rows       = Math.ceil(frameCount / COLS);
+
+  var dirInfo = app.thumb.getFrameDir(mediaId);
+  if (!dirInfo || !dirInfo.path) {
+    return { ok: false, error: app.i18n.t('sprite.errorNoDir') };
+  }
+
+  var spritePath = dirInfo.path + '/sprite.webp';
+
+  // sprite.webp が既存 = 再生成。一時フレームを使い回さず最初からやり直す。
+  // 初回生成時のみ一時フレームを再利用（一時停止→再開の継続に使う）。
+  var isRegeneration = app.thumb.fileExists(mediaId, 'sprite.webp');
+
+  // 動画尺に応じてタイムアウト（1フレームあたり最大15秒）
+  var frameTimeoutMs = 15000;
+  var tileTimeoutMs  = 60000;
+
+  // ─ Step 1: フレームを1枚ずつ個別に抽出し、都度進捗を emit ──────────
+  // tile フィルター1コマンドでは中間進捗が取れないため、
+  // ループで抽出 → app.event.emit() で正確な % を報告する。
+  var vfSingle = 'scale=iw*sar:ih,setsar=1,scale=' + THUMB_W + ':' + THUMB_H
+    + ':force_original_aspect_ratio=decrease'
+    + ',pad=' + THUMB_W + ':' + THUMB_H + ':(ow-iw)/2:(oh-ih)/2';
+
+  var framePaths = [];
+  for (var i = 0; i < frameCount; i++) {
+    // フレーム抽出の前に一時停止チェック（フレーム単位での中断）
+    var paused = app.spriteQueue.isPaused();
+    if (paused) {
+      console.log('[sprite-video] frame ' + i + ' で一時停止 → paused=true');
+      return { ok: false, paused: true };
+    }
+
+    var seekSec   = i * interval;
+    var framePath = dirInfo.path + '/sptmp_' + pad4(i) + '.webp';
+    framePaths.push(framePath);
+
+    // 再生成時は既存フレームを使わない。初回生成の一時停止再開時のみ使い回す。
+    var existing = !isRegeneration && app.thumb.fileExists(mediaId, 'sptmp_' + pad4(i) + '.webp');
+    if (existing) {
+      app.event.emit('sprite-video:progress', {
+        mediaId:     mediaId,
+        progressPct: (i + 1) / frameCount,
+      });
+      continue;
+    }
+
+    var fr = app.ffmpeg.exec(
+      ['-v', 'error', '-y', '-ss', String(seekSec), '-i', fileInfo.path,
+       '-vf', vfSingle, '-vframes', '1', '-q:v', '80', framePath],
+      { useGpu: true, timeout_ms: frameTimeoutMs }
+    );
+    if (!fr || fr.exit_code !== 0) {
+      // エラーは stderr 末尾に出るため末尾 400 文字を取る
+      var errMsg = fr ? fr.stderr.slice(-400).trim() : '不明';
+      return { ok: false, code: 'video_decode_failed', error: 'frame ' + i + ': ' + errMsg };
+    }
+
+    // 進捗: 0 始まりを避けるため (i+1)/frameCount で報告
+    app.event.emit('sprite-video:progress', {
+      mediaId:     mediaId,
+      progressPct: (i + 1) / frameCount,
+    });
+  }
+
+  // タイル結合前にも一時停止チェック
+  if (app.spriteQueue.isPaused()) {
+    return { ok: false, paused: true };
+  }
+
+  // ─ Step 2: 個別フレームをタイル結合（高速）────────────────────────
+  // -i で先頭ファイルだけ指定し、movie= フィルターで全フレームを読み込む。
+  // 入力が多い場合は image2 muxer のシーケンスパターンを使用する。
+  var tmpPattern = dirInfo.path + '/sptmp_%04d.webp';
+  var tileFilter = 'trim=end_frame=' + frameCount + ',tile=' + COLS + 'x' + rows;
+  var tileResult = app.ffmpeg.exec(
+    ['-y', '-i', tmpPattern, '-vf', tileFilter, '-vframes', '1', '-q:v', '80', spritePath],
+    { timeout_ms: tileTimeoutMs }
+  );
+
+  if (!tileResult || tileResult.exit_code !== 0) {
+    return { ok: false, code: 'video_decode_failed', error: 'tile: ' + (tileResult ? tileResult.stderr.slice(-400).trim() : 'no result') };
+  }
+
+  // VTT ファイルを書き込む
+  var vttContent = buildVtt(mediaId, interval, frameCount);
+  app.thumb.writeFile(mediaId, 'sprite.vtt', vttContent);
+
+  return { ok: true };
+}
+
+// ── フック登録 ────────────────────────────────────────────────
+
+// 詳細パネル選択時にバッジ（生成済み状態）を更新する（動画限定）。
+// ステータス表示は setPreviewOverlay のバッジ + ツールチップに一本化済み
+// （旧: メタパネルにテキスト行を出す sprite_status セクションは廃止）。
+app.hooks.register('media-focused', function(payload) {
+  if (!payload || !payload.mediaId) return;
+  currentMediaId = payload.mediaId;
+  currentSource = payload.source || 'panel';
+  renderBadge(payload.mediaId);
+});
+
+// 右クリックメニュー登録
+app.hooks.register('app-started', function() {
+  app.ui.addContextMenuItem({
+    label: app.i18n.t('sprite.regenerateLabel'),
+    actionHook: 'sprite-video:enqueue',
+    batchActionHook: 'sprite-video:enqueue-batch',
+    mediaType: 'video',
+    group: '再生成',
+    sortOrder: 40,
+  });
+});
+
+// 右クリックから呼ばれるエンキューハンドラ。Rust SpriteQueue に積むだけ
+app.hooks.register('sprite-video:enqueue', function(payload) {
+  app.spriteQueue.add(payload.mediaId);
+  return { ok: true };
+});
+
+// 複数選択バッチ用: mediaIds を一括でキューに積む
+app.hooks.register('sprite-video:enqueue-batch', function(payload) {
+  var ids = payload.mediaIds || [];
+  for (var i = 0; i < ids.length; i++) {
+    app.spriteQueue.add(ids[i]);
+  }
+  return { ok: true };
+});
+
+// スプライト生成（常にキュー経由: fromQueue=true）
+app.hooks.register('sprite-video:generate', function(payload) {
+  var result;
+  try {
+    result = generateSprite(payload.mediaId);
+  } catch (e) {
+    result = { ok: false, error: String(e) };
+  }
+  // 生成完了時、フォーカス中のメディアと一致していればバッジを即時反映する
+  if (result && result.ok && payload.mediaId === currentMediaId) {
+    renderBadge(currentMediaId);
+  }
+  return result;
+});
+
+// 設定変更（表示位置・on/off）を即座に反映する
+app.settings.onChange(function () {
+  renderBadge(currentMediaId);
+});
+
+// ファイル情報再取得時にスプライトを再生成キューに積む
+// app.thumb.forceRegenerate で frame_dir ごと削除済みなので sptmp_ も消えている
+app.hooks.register('media:reindex', function(payload) {
+  if (!app.config.getSpriteAutoGenerate()) return { ok: true };
+  app.spriteQueue.add(payload.mediaId);
+  return { ok: true };
+});
+
+// メディア永久削除時にスプライトも削除（frame_dir ごと削除される）
+app.hooks.register('media-deleted', function(payload) {
+  if (!payload.permanent) return;
+  var ids = payload.mediaIds || [];
+  for (var i = 0; i < ids.length; i++) {
+    try { app.thumb.deleteFrames(ids[i]); } catch (e) {}
+  }
+});

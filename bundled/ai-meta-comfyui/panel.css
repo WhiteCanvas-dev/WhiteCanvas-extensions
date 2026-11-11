@@ -1,0 +1,521 @@
+/* AI プロンプトパネル（ext_panels）用スタイル。
+   T105 でコア MetadataPanel.vue / viewer/App.vue から移管。コアがセクション要素を
+   @scope ([data-ext-ns="ext:<id>"]) でスコープ付けして注入するため、セレクタはそのまま書ける。
+   data-ext-setting-* 属性はスコープルート（セクション要素）に付くので設定連動セレクタも有効。
+   manifest の panelStyle で宣言しているので、コアは右パネル・ビューアーを描くたびにこのファイルを当てる
+   （T159。以前は HTML に埋め込んでメディアごとに保存していたため、直しても再スキャンまで古いままだった）。
+
+   色: 文字・背景・枠線はテーマ変数（--skin-*）、成功などの状態は --wc-color-*。
+   種類を色味で分けるバッジ（LoRA 橙・Embedding 紫・Checkpoint 青・重み 水色・エスケープ括弧 緑）は
+   テーマ変数で表せないので、light-dark(ライト用, ダーク用) で 2 色持つ。コアがタブの明暗に合わせて
+   color-scheme を当てる。ライト用は明るい背景、ダーク用は暗い背景で、18% に透かしたバッジ背景の上でも 4.5:1 以上。
+   背景と枠線は同じ色を透かして作る */
+:scope {
+  --ai-c-lora: light-dark(#8a4100, #ffb74d);
+  --ai-c-emb: light-dark(#6a1b9a, #ce93d8);
+  --ai-c-ckpt: light-dark(#0d4f9c, #64b5f6);
+  --ai-c-weighted: light-dark(#035780, #4fc3f7);
+  --ai-c-escaped: light-dark(#1b5e20, #81c784);
+}
+
+.meta-section__body--prompt {
+  gap: 10px;
+}
+
+.ai-generator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ai-copy-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: none;
+  color: var(--skin-text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+  flex-shrink: 0;
+  transition: background 0.1s, color 0.1s;
+}
+
+.ai-generator__copy-all {
+  margin-left: auto;
+}
+
+.ai-prompt-block__copy-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.ai-copy-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--skin-bg-elevated);
+  color: var(--skin-text-primary);
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  border: 1px solid var(--skin-border);
+}
+
+.ai-copy-btn:hover::after {
+  opacity: 1;
+}
+
+.ai-copy-btn:hover {
+  background: var(--skin-bg-elevated);
+  color: var(--skin-text-primary);
+}
+
+.ai-copy-btn.is-copied {
+  color: var(--wc-color-success, #4caf50);
+}
+
+.ai-copy-btn .icon-check {
+  display: none;
+}
+
+.ai-copy-btn.is-copied .icon-copy {
+  display: none;
+}
+
+.ai-copy-btn.is-copied .icon-check {
+  display: block;
+}
+
+.ai-generator__badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--skin-accent, #534ab7);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ai-block-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--skin-text-primary);
+}
+
+/* Resources used */
+.ai-resource-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ai-resource-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--skin-border);
+}
+
+.ai-resource-row:last-child {
+  border-bottom: none;
+}
+
+.ai-resource-row__name {
+  font-size: 11px;
+  color: var(--skin-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-resource-row__right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.ai-resource-row__hash {
+  font-size: 10px;
+  color: var(--skin-text-secondary);
+  font-family: monospace;
+}
+
+.ai-resource-row__type {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 3px;
+  letter-spacing: 0.04em;
+}
+
+.ai-resource-row__type--lora {
+  background: color-mix(in srgb, var(--ai-c-lora) 15%, transparent);
+  color: var(--ai-c-lora);
+  border: 1px solid color-mix(in srgb, var(--ai-c-lora) 35%, transparent);
+}
+
+.ai-resource-row__type--emb {
+  background: color-mix(in srgb, var(--ai-c-emb) 15%, transparent);
+  color: var(--ai-c-emb);
+  border: 1px solid color-mix(in srgb, var(--ai-c-emb) 35%, transparent);
+}
+
+.ai-resource-row__type--ckpt {
+  background: color-mix(in srgb, var(--ai-c-ckpt) 15%, transparent);
+  color: var(--ai-c-ckpt);
+  border: 1px solid color-mix(in srgb, var(--ai-c-ckpt) 35%, transparent);
+}
+
+.ai-resource-row__weight {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--skin-text-primary);
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--skin-text-secondary) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--skin-text-secondary) 50%, transparent);
+  font-variant-numeric: tabular-nums;
+  min-width: 3.8em;
+  text-align: center;
+}
+
+/* 折りたたみ（<details><summary> のネイティブ開閉を使用。
+   summary 内に .label-closed / .label-open の2つを用意し [open] で出し分ける）。
+   展開後は「Show less」トグルが展開内容の下に来る方が自然なため、
+   details を縦 flex にして summary の order を後ろに回す */
+details.ai-resource-collapse {
+  display: flex;
+  flex-direction: column;
+}
+
+details.ai-resource-collapse > .ai-show-toggle {
+  order: 2;
+}
+
+details.ai-resource-collapse > ul {
+  order: 1;
+}
+
+.ai-show-toggle {
+  background: none;
+  border: none;
+  padding: 4px 0 5px;
+  font-size: 11px;
+  color: var(--skin-accent, #534ab7);
+  cursor: pointer;
+  display: block;
+  list-style: none;
+}
+
+.ai-show-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.ai-show-toggle:hover {
+  text-decoration: underline;
+}
+
+details:not([open]) > .ai-show-toggle .label-open,
+details[open] > .ai-show-toggle .label-closed {
+  display: none;
+}
+
+/* Prompt / Negative prompt */
+.ai-prompt-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--skin-border);
+}
+
+.ai-prompt-block__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-prompt-block__title {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--skin-text-primary);
+}
+
+.ai-prompt-block__text {
+  margin: 0;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--skin-text-primary) 70%, var(--skin-text-secondary));
+  /* \ が ¥ に化けないよう Latin フォントを先頭に指定 */
+  font-family: 'Consolas', 'Segoe UI', ui-sans-serif, sans-serif;
+  line-height: 1.6;
+  word-break: break-word;
+  white-space: pre-wrap;
+  user-select: text;
+  cursor: text;
+}
+
+/* 長文プロンプトは <details><summary class="ai-prompt-block__text"> で包んでおき、
+   Extension 設定「長文プロンプトを折りたたみ表示」（data-ext-setting-collapse_prompt）が
+   true のときだけ [open] の有無でクランプ表示を切り替える。false（デフォルト）の場合は
+   details/summary 自体は存在するが常に全文表示になる（HTML は常に同じ。spec-08.md §8.3c） */
+[data-ext-setting-collapse_prompt="true"] details.ai-prompt-collapse:not([open]) > summary.ai-prompt-block__text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+[data-ext-setting-collapse_prompt="true"] summary.ai-prompt-block__text {
+  cursor: pointer;
+}
+
+summary.ai-prompt-block__text::-webkit-details-marker {
+  display: none;
+}
+
+/* Structured Data ⇔ Source Text タブ（checkbox hack。Extension 側は
+   非表示 radio + label + 兄弟セレクタで組み立て、ここで見た目だけ制御する） */
+.ai-prompt-tab-radio {
+  display: none;
+}
+
+.ai-prompt-tabbar {
+  display: flex;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--skin-border);
+  margin-bottom: 4px;
+}
+
+.ai-prompt-tab {
+  padding-bottom: 6px;
+  margin-bottom: -1px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--skin-text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.1s, border-color 0.1s;
+}
+
+.ai-prompt-tab:hover {
+  color: var(--skin-text-primary);
+}
+
+.ai-prompt-tab--struct {
+  color: var(--skin-text-primary);
+  border-bottom-color: var(--skin-accent, #534ab7);
+}
+
+.ai-prompt-tab-radio--source:checked ~ .ai-prompt-tabbar .ai-prompt-tab--struct {
+  color: var(--skin-text-secondary);
+  border-bottom-color: transparent;
+}
+
+.ai-prompt-tab-radio--source:checked ~ .ai-prompt-tabbar .ai-prompt-tab--source {
+  color: var(--skin-text-primary);
+  border-bottom-color: var(--skin-accent, #534ab7);
+}
+
+/* Prompt ブロックと Negative prompt ブロックの間に余白を作る
+   （.ai-prompt-block 側の padding-top/border-top だけだと Prompt 側の下端が詰まって見えるため） */
+.ai-prompt-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-prompt-tabpanel--source {
+  display: none;
+}
+
+.ai-prompt-tab-radio--source:checked ~ .ai-prompt-tabpanel--struct {
+  display: none;
+}
+
+.ai-prompt-tab-radio--source:checked ~ .ai-prompt-tabpanel--source {
+  display: flex;
+}
+
+/* タブパネル内の Prompt ブロックは 1 つ目の border-top・padding-top を消してタブと詰める */
+.ai-prompt-tabpanel > .ai-prompt-block:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.ai-prompt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* 長文プロンプトの折りたたみ。checkbox hack で「最初の N 個」→「残りのタグ」→
+   「Show more/Show less」の DOM 順そのままに、見た目も Show less が一番下に来る。
+   最初のタグ一覧・残りのタグ・トグルラベルはすべて同じ checkbox の label なので、
+   どこをクリックしても開閉できる。タグ本体（data-copy-text）クリック時はコア側
+   onExtHtmlClick が preventDefault() するため、コピーのみ実行され開閉はキャンセルされる。
+   max-height によるクランプは行の途中で切れて次の行の上端が見切れてしまうため使わない */
+.ai-prompt-tags-toggle-cb {
+  display: none;
+}
+
+[data-ext-setting-collapse_prompt="true"] label.ai-prompt-tags {
+  cursor: pointer;
+}
+
+.ai-prompt-tags-toggle {
+  display: none;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle {
+  display: inline-block;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--skin-accent, #534ab7);
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle:hover {
+  text-decoration: underline;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle .label-open {
+  display: none;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle-cb:checked ~ .ai-prompt-tags-toggle .label-closed {
+  display: none;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle-cb:checked ~ .ai-prompt-tags-toggle .label-open {
+  display: inline;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle-cb ~ .ai-prompt-tags--rest {
+  display: none;
+}
+
+[data-ext-setting-collapse_prompt="true"] .ai-prompt-tags-toggle-cb:checked ~ .ai-prompt-tags--rest {
+  display: flex;
+}
+
+.ai-prompt-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--skin-text-secondary) 18%, transparent);
+  color: var(--skin-text-primary);
+  border: 1px solid var(--skin-border);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s;
+  /* \ が ¥ に化けないよう Latin フォントを先頭に指定（.ai-prompt-block__text と同じ対策） */
+  font-family: 'Consolas', 'Segoe UI', ui-sans-serif, sans-serif;
+}
+
+/* 括弧 ( ) を含むタグ（重み付け構文等）を強調表示する */
+.ai-prompt-tag--weighted {
+  background: color-mix(in srgb, var(--ai-c-weighted) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ai-c-weighted) 45%, transparent);
+  color: var(--ai-c-weighted);
+}
+
+/* <lora:...> / <embedding:...> 記法を含むタグを強調表示する（Resources の LoRA 色と揃える） */
+.ai-prompt-tag--lora {
+  background: color-mix(in srgb, var(--ai-c-lora) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ai-c-lora) 45%, transparent);
+  color: var(--ai-c-lora);
+}
+
+/* Extension 設定「重み付け構文 ( ) をバッジ表示」OFF:
+   括弧記号・重み数値を消し、強調色も通常のバッジ色に戻してフラット表示にする */
+[data-ext-setting-show_paren_weight="false"] .ai-prompt-tag--weighted .ai-prompt-tag__bracket,
+[data-ext-setting-show_paren_weight="false"] .ai-prompt-tag--weighted .ai-prompt-tag__weight {
+  display: none;
+}
+
+[data-ext-setting-show_paren_weight="false"] .ai-prompt-tag--weighted {
+  background: color-mix(in srgb, var(--skin-text-secondary) 18%, transparent);
+  border-color: var(--skin-border);
+  color: var(--skin-text-primary);
+}
+
+/* Extension 設定「LoRA/Embedding の強調表示」OFF: 通常のバッジ色に戻す（重み表示設定とは独立） */
+[data-ext-setting-show_lora_highlight="false"] .ai-prompt-tag--lora {
+  background: color-mix(in srgb, var(--skin-text-secondary) 18%, transparent);
+  border-color: var(--skin-border);
+  color: var(--skin-text-primary);
+}
+
+/* Extension 設定「LoRA/Embedding の重みをバッジ表示」OFF:
+   :0.8 のような重み部分だけ消す（< > 記号と強調色はそのまま維持） */
+[data-ext-setting-show_lora_weight="false"] .ai-prompt-tag--lora .ai-prompt-tag__weight {
+  display: none;
+}
+
+/* \( \) （エスケープされた括弧。キャラクター名の一部等）を含むタグを緑で強調表示する */
+.ai-prompt-tag--escaped {
+  background: color-mix(in srgb, var(--ai-c-escaped) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ai-c-escaped) 45%, transparent);
+  color: var(--ai-c-escaped);
+}
+
+/* Extension 設定「エスケープされた括弧 \( \) を強調表示」OFF: 通常のバッジ色に戻す */
+[data-ext-setting-show_escaped_paren="false"] .ai-prompt-tag--escaped {
+  background: color-mix(in srgb, var(--skin-text-secondary) 18%, transparent);
+  border-color: var(--skin-border);
+  color: var(--skin-text-primary);
+}
+
+/* クリックでコピーした直後の一時的なフィードバック（onExtHtmlClick が is-copied を 1.5s 付け外しするが、
+   見た目のフラッシュ自体は 0.2s のアニメーションで完結させ、押した瞬間グレーアウトしてすぐ戻るようにする */
+.ai-prompt-tag.is-copied {
+  animation: ai-prompt-tag-flash 0.5s ease-out;
+}
+
+@keyframes ai-prompt-tag-flash {
+  0% { filter: brightness(0.6) saturate(0); }
+  40% { filter: brightness(0.6) saturate(0); }
+  100% { filter: none; }
+}
+
+/* Other metadata */
+.ai-other-meta {
+  padding-top: 8px;
+  border-top: 1px solid var(--skin-border);
+}
+
+.ai-other-meta__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ai-meta-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--skin-bg-elevated);
+  color: var(--skin-text-secondary);
+  letter-spacing: 0.04em;
+  border: 1px solid var(--skin-border);
+}

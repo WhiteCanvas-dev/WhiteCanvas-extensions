@@ -1,0 +1,33 @@
+{
+  "id": "youtube.adapter",
+  "name": "YouTube Adapter",
+  "description": "YouTube URL の動画情報を web-bookmark に提供するアダプター。",
+  "author": "WhiteCanvas Dev",
+  "version": "2.4.2",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": ["media:write", "metadata:write", "http:get", "search:write"],
+  "hooks": ["app-started", "web-bookmark:registered", "web-bookmark:thumbnail-fallback"],
+  "entry": { "js": "plugins/main.js" },
+  "dependsOn": ["web-bookmark"],
+  "group": "web-bookmark",
+  "searchFilters": [
+    { "token": "author", "key": "投稿者", "label": "投稿者" },
+    { "token": "site",   "key": "サイト名", "label": "サイト", "valueSource": "siteBadges" }
+  ],
+  "icon": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"24\" height=\"24\" rx=\"4\" fill=\"#FF0000\"/><path d=\"M9.5 7.5v9l7-4.5z\" fill=\"#fff\"/></svg>",
+  "settings": {
+    "thumb_size": {
+      "type": "select",
+      "label": "サムネイルサイズ",
+      "display": "select",
+      "default": 480,
+      "options": [
+        { "value": 240,  "label": "小（240px）" },
+        { "value": 480,  "label": "中（480px）" },
+        { "value": 720,  "label": "大（720px）" },
+        { "value": 1280, "label": "最大（1280px）" }
+      ]
+    }
+  }
+}

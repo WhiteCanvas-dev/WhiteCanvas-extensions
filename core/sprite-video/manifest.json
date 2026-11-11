@@ -1,0 +1,37 @@
+{
+  "id": "sprite-video",
+  "name": "Sprite Video",
+  "description": "動画からシークバープレビュー用スプライトシートと VTT を生成する",
+  "author": "WhiteCanvas Dev",
+  "version": "1.2.2",
+  "minAppVersion": "0.1.0",
+  "type": "plugin",
+  "permissions": ["media:read", "ffmpeg:exec", "thumb:write"],
+  "entry": "plugins/main.js",
+  "hooks": ["sprite-video:generate", "sprite-video:enqueue", "media-deleted", "media:reindex", "media-focused", "app-started", "settings-changed"],
+  "previewOverlay": { "label": "シークバープレビュー" },
+  "settings": {
+    "position": {
+      "type": "select",
+      "label": "バッジ表示位置",
+      "options": [
+        { "label": "右上", "value": "top-right" },
+        { "label": "右下", "value": "bottom-right" },
+        { "label": "左下", "value": "bottom-left" },
+        { "label": "左上", "value": "top-left" }
+      ],
+      "default": "bottom-right"
+    },
+    "show_badge": {
+      "type": "boolean",
+      "label": "生成済みバッジを表示する",
+      "default": true
+    },
+    "show_in_viewer": {
+      "type": "boolean",
+      "label": "ビューアーにもバッジを表示する",
+      "default": false
+    }
+  },
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M8 21h8M12 17v4\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><path d=\"M9 9.5l5-3v6l-5-3z\" fill=\"currentColor\"/></svg>"
+}

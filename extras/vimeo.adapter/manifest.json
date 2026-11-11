@@ -1,0 +1,15 @@
+{
+  "id": "vimeo.adapter",
+  "name": "Vimeo Adapter",
+  "description": "Vimeo URL の動画情報を web-bookmark に提供するアダプター。",
+  "author": "WhiteCanvas Dev",
+  "version": "1.1.2",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": ["media:write"],
+  "hooks": ["app-started", "web-bookmark:registered"],
+  "entry": { "js": "plugins/main.js" },
+  "dependsOn": ["web-bookmark"],
+  "group": "web-bookmark",
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"3\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 9c2 0 3 2.5 4 5 1-2 2-5 4-5\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+}

@@ -1,0 +1,30 @@
+/*
+ * 注意: ここで --skin-* をこのセレクタ自身に再定義すると、テーマ切替で
+ * [data-tab-id]（祖先要素）に注入される値より優先されてしまい、
+ * テーマを切り替えても色が変わらなくなる（実際に踏んだ不具合）。
+ * 値が必要な箇所は var(--skin-xxx, フォールバック値) の形で「使う」側でのみ
+ * 指定し、カスタムプロパティ自体をここで再宣言しないこと。
+ */
+.arc-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  font-family: 'Georgia', 'Yu Mincho', serif;
+  color: var(--skin-text-primary, #3a2b1a);
+  /* 画像が何らかの理由で解決できない場合でも黒背景に落ちないよう、
+     地の色（テーマごとの --skin-bg-base）を必ず下敷きにする */
+  background-color: var(--skin-bg-base, #f2e4c9);
+  background-image: var(--skin-bg-image, none);
+  background-repeat: repeat;
+  background-size: 480px auto;
+}
+
+.arc-empty {
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--skin-text-secondary, #6b5842);
+  font-size: 13px;
+}

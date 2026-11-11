@@ -1,0 +1,57 @@
+{
+  "id": "ai-chat",
+  "name": "AI Chat",
+  "description": "左パネルのチャットから自然言語でライブラリを検索・タグ付け・評価する。AI への接続はプロバイダー Extension（claude.provider / openai.provider 等）に委ね、ツールはコアの MCP ツール層を使う。",
+  "author": "WhiteCanvas Dev",
+  "version": "0.1.3",
+  "minAppVersion": "0.1.0",
+  "type": "extension",
+  "permissions": ["ext:call", "mcp:call", "search:query"],
+  "hooks": ["app-started", "panel-action", "media-focused", "locale-changed", "settings-changed"],
+  "entry": { "js": "plugins/main.js" },
+  "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
+  "group": "ai-chat",
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-7z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M12 7.5l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z\" fill=\"currentColor\" opacity=\"0.8\"/></svg>",
+  "settings": {
+    "default_prompt_info": {
+      "type": "info",
+      "label": "既定のシステムプロンプト（変更不可）",
+      "i18nKey": "aiChat.systemPrompt",
+      "collapsible": true,
+      "description": "ai-chat が毎回 AI に渡す基本の指示。表示言語（日本語 / 英語）に追従する"
+    },
+    "use_default_prompt": {
+      "type": "boolean",
+      "label": "既定のシステムプロンプトを使う",
+      "default": true,
+      "description": "OFF にすると下の追記分だけを渡す（ツールの説明は常に渡る）"
+    },
+    "system_prompt": {
+      "type": "textarea",
+      "label": "システムプロンプト（追記分）",
+      "default": "",
+      "description": "口調や優先するタグ付けの方針などを追記する。既定のプロンプトの後ろに連結される"
+    },
+    "confirm_writes": {
+      "type": "boolean",
+      "label": "書き込み（タグ付け・評価・メモ）の前に確認する",
+      "default": true
+    },
+    "send_images": {
+      "type": "boolean",
+      "label": "選択中のメディアのサムネイルを添付できるようにする",
+      "default": true,
+      "description": "有効にすると送信欄に「添付」のチェックが出る。添付したサムネイルは AI プロバイダー（外部サービス）に送られる"
+    },
+    "max_tool_rounds": {
+      "type": "number",
+      "label": "1 回の依頼でツールを呼べる最大回数",
+      "default": 8
+    },
+    "max_results_shown": {
+      "type": "number",
+      "label": "検索結果のサムネイル表示数",
+      "default": 12
+    }
+  }
+}

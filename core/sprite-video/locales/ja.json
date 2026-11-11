@@ -1,0 +1,7 @@
+{
+  "sprite.regenerateLabel": "スプライトを再生成",
+  "sprite.successTitle":    "スプライト生成完了",
+  "sprite.failureTitle":    "スプライト生成失敗",
+  "sprite.errorNoPath":     "ファイルパスを取得できませんでした",
+  "sprite.errorNoDir":      "スプライトディレクトリを取得できませんでした"
+}
