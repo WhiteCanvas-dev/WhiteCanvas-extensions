@@ -85,7 +85,7 @@ WhiteCanvas の公式 Extension と Skin です。
 |---|---|---|
 | [Cinema](skins/skin-cinema) | 動画向け。条件ごとの棚が縦に並び、横に流して選ぶ | [.wce](../../releases/tag/skin-cinema) |
 | [Archive Shelf](skins/skin-archive) | 漫画・書庫向け。本棚に表紙を並べる | [.wce](../../releases/tag/skin-archive) |
-| [CoverFlow](https://github.com/dolphinNa-lab/WhiteCanvas-skin-coverflow) | 選んだ 1 枚を中央に大きく出し、左右を奥へ傾けて横に流す | [.wce](https://github.com/dolphinNa-lab/WhiteCanvas-skin-coverflow/releases/latest) |
+| [CoverFlow](https://github.com/WhiteCanvas-dev/WhiteCanvas-skin-coverflow) | 選んだ 1 枚を中央に大きく出し、左右を奥へ傾けて横に流す | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-skin-coverflow/releases/latest) |
 
 ## 組み合わせて使うもの
 
@@ -108,7 +108,7 @@ WhiteCanvas の公式 Extension と Skin です。
 
 - Release は Extension ごとに 1 件です（タグは Extension の ID）。本文の表に、入手できる版と、その版が動く WhiteCanvas のバージョンが出ています。
 - `.wce` のファイル名は `<id>-<version>.wce` です。直近 3 版と、対応する WhiteCanvas のバージョンごとの最後の版を残しています。
-- アプリが読む一覧（バージョン・ダウンロード URL・sha256）は [WhiteCanvas-registry](https://github.com/dolphinNa-lab/WhiteCanvas-registry) の `index.json` です。
+- アプリが読む一覧（バージョン・ダウンロード URL・sha256）は [WhiteCanvas-registry](https://github.com/WhiteCanvas-dev/WhiteCanvas-registry) の `index.json` です。
 
 ## このリポジトリについて
 
