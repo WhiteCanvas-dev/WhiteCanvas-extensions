@@ -1,7 +1,0 @@
-{
-  "openaiProvider.httpError": "API error (HTTP {status}): {message}",
-  "openaiProvider.streamError": "API stream error: {message}",
-  "openaiProvider.noBaseUrl": "Base URL is not set (Settings → Extension → OpenAI Compatible Provider)",
-  "openaiProvider.refused": "The response was cut off by the content filter",
-  "openaiProvider.promptNote": "The instructions sent to the AI (system prompt) are shared by all providers and configured in AI Chat (Settings → Extension → AI Chat: default prompt and additions). This provider only converts those instructions and the conversation into this API's format; it has no prompt of its own."
-}

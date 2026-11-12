@@ -1,8 +1,0 @@
-{
-  "claudeProvider.label": "Claude (Anthropic)",
-  "claudeProvider.noApiKey": "Claude の API キーが設定されていません（設定 → Extension → Claude Provider）",
-  "claudeProvider.httpError": "Anthropic API エラー (HTTP {status}): {message}",
-  "claudeProvider.streamError": "Anthropic API のストリームでエラー: {message}",
-  "claudeProvider.refused": "安全上の理由で応答が拒否されました（{category}）{explanation}",
-  "claudeProvider.promptNote": "AI に渡す指示（システムプロンプト）はプロバイダーごとではなく、AI Chat 側の設定で全プロバイダー共通です（設定 → Extension → AI Chat の「既定のシステムプロンプト」と「追記分」）。このプロバイダーは、その指示と会話をこの API の形式に変換して送るだけで、独自のプロンプトは持ちません。"
-}
