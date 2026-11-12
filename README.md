@@ -4,6 +4,7 @@ WhiteCanvas の公式 Extension と Skin です。
 
 - **使いたい人**: [Releases](../../releases) から `.wce` をダウンロードし、WhiteCanvas の設定 → Extension からインストールします。
 - **作りたい人**: 各フォルダのソースをサンプルとして読めます。`manifest.json` が入口です。
+- 各 Extension の説明は、フォルダの中の `README.md`（英語）と `README.ja.md`（日本語）にあります（順に追加しています）。
 
 名前のリンクはソース、「入手」のリンクは `.wce` のダウンロードページです。
 
