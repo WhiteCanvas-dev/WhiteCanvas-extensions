@@ -8,6 +8,8 @@ WhiteCanvas の公式 Extension と Skin です。
 
 名前のリンクはソース、「入手」のリンクは `.wce` のダウンロードページです。
 
+コア以外の Extension・Skin は、1 つにつき 1 つのリポジトリに順に移しています（外部の作者が作るときと同じ形。移したものは、リンクがそのリポジトリを指します）。
+
 ## 種類
 
 | フォルダ | 種類 | 入れ方 |
@@ -83,7 +85,7 @@ WhiteCanvas の公式 Extension と Skin です。
 |---|---|---|
 | [Cinema](skins/skin-cinema) | 動画向け。条件ごとの棚が縦に並び、横に流して選ぶ | [.wce](../../releases/tag/skin-cinema) |
 | [Archive Shelf](skins/skin-archive) | 漫画・書庫向け。本棚に表紙を並べる | [.wce](../../releases/tag/skin-archive) |
-| [CoverFlow](skins/skin-coverflow) | 選んだ 1 枚を中央に大きく出し、左右を奥へ傾けて横に流す | [.wce](../../releases/tag/skin-coverflow) |
+| [CoverFlow](https://github.com/dolphinNa-lab/WhiteCanvas-skin-coverflow) | 選んだ 1 枚を中央に大きく出し、左右を奥へ傾けて横に流す | [.wce](https://github.com/dolphinNa-lab/WhiteCanvas-skin-coverflow/releases/latest) |
 
 ## 組み合わせて使うもの
 
