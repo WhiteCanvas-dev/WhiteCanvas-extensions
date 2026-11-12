@@ -1,7 +1,7 @@
 {
   "id": "skin-coverflow",
   "name": "CoverFlow",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "0.1.0",
   "description": "選んだアイテムを中央に大きく、左右を 3D で奥へ傾けて並べ、横に流して選ぶスキン",
   "author": "WhiteCanvas",
