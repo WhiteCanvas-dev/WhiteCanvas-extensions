@@ -3,7 +3,7 @@
   "name": "Sprite Video",
   "description": "動画からシークバープレビュー用スプライトシートと VTT を生成する",
   "author": "WhiteCanvas Dev",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "ffmpeg:exec", "thumb:write"],

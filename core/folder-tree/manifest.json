@@ -3,7 +3,7 @@
   "name": "Folder Tree",
   "description": "IconRail にフォルダアイコンを追加し、ソースごとのフォルダツリーパネルを提供する。フォルダをクリックするとそのフォルダ（サブフォルダ含む）に絞り込みができる。",
   "author": "WhiteCanvas Dev",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "minAppVersion": "0.1.0",
   "runtime": "quickjs",
   "entry": "plugins/main.js",

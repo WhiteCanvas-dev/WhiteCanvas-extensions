@@ -3,7 +3,7 @@
   "name": "Web ブックマーク登録",
   "description": "URL から Web ブックマーク（YouTube・ニコニコ・Vimeo 等）をライブラリに登録する。",
   "author": "WhiteCanvas Dev",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "minAppVersion": "0.1.0",
   "type": "extension",
   "permissions": ["media:write"],
