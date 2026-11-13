@@ -3,7 +3,7 @@
   "name": "Thumb Image",
   "description": "サムネイル生成コア Extension。generatePending でキューに積み、Rust フォールバック（image crate / ffmpeg）が並列処理する。",
   "author": "WhiteCanvas Dev",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "minAppVersion": "0.1.0",
   "capabilities": [],
   "runtime": "quickjs",

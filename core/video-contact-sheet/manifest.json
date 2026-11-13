@@ -3,7 +3,7 @@
   "name": "Video Contact Sheet",
   "description": "動画からコンタクトシート（フレーム一覧）を生成する",
   "author": "WhiteCanvas Dev",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "media:write", "ffmpeg:exec", "thumb:write", "metadata:write"],
