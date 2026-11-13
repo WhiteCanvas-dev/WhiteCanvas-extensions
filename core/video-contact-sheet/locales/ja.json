@@ -1,0 +1,18 @@
+{
+  "contactSheet.regenerateLabel": "コンタクトシートを再生成",
+  "contactSheet.successTitle": "コンタクトシート生成完了",
+  "contactSheet.failureTitle": "コンタクトシート生成失敗",
+  "contactSheet.errorNoPath": "ファイルパスを取得できませんでした",
+  "contactSheet.errorNoFrameDir": "フレームディレクトリを取得できませんでした",
+  "contactSheet.statusGenerated": "生成済み",
+  "contactSheet.statusNotGenerated": "未生成",
+  "contactSheet.extensionName": "コンタクトシート",
+  "contactSheet.previewOverlay.label": "コンタクトシート",
+  "contactSheet.settings.position.label": "バッジ表示位置",
+  "contactSheet.settings.position.options.topRight": "右上",
+  "contactSheet.settings.position.options.bottomRight": "右下",
+  "contactSheet.settings.position.options.bottomLeft": "左下",
+  "contactSheet.settings.position.options.topLeft": "左上",
+  "contactSheet.settings.show_badge.label": "生成済みバッジを表示する",
+  "contactSheet.settings.show_in_viewer.label": "ビューアーにもバッジを表示する"
+}

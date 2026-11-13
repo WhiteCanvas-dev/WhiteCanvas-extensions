@@ -1,0 +1,18 @@
+{
+  "contactSheet.regenerateLabel": "Regenerate Contact Sheet",
+  "contactSheet.successTitle": "Contact Sheet Generated",
+  "contactSheet.failureTitle": "Contact Sheet Failed",
+  "contactSheet.errorNoPath": "Could not get file path",
+  "contactSheet.errorNoFrameDir": "Could not get frame directory",
+  "contactSheet.statusGenerated": "Generated",
+  "contactSheet.statusNotGenerated": "Not generated",
+  "contactSheet.extensionName": "Contact Sheet",
+  "contactSheet.previewOverlay.label": "Contact sheet",
+  "contactSheet.settings.position.label": "Badge position",
+  "contactSheet.settings.position.options.topRight": "Top right",
+  "contactSheet.settings.position.options.bottomRight": "Bottom right",
+  "contactSheet.settings.position.options.bottomLeft": "Bottom left",
+  "contactSheet.settings.position.options.topLeft": "Top left",
+  "contactSheet.settings.show_badge.label": "Show generated badge",
+  "contactSheet.settings.show_in_viewer.label": "Show badge in viewer too"
+}

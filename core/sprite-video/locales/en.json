@@ -1,7 +1,20 @@
 {
   "sprite.regenerateLabel": "Regenerate Sprite",
-  "sprite.successTitle":    "Sprite Generated",
-  "sprite.failureTitle":    "Sprite Generation Failed",
-  "sprite.errorNoPath":     "Could not get file path",
-  "sprite.errorNoDir":      "Could not get sprite directory"
+  "sprite.generatingTitle": "Generating Sprite",
+  "sprite.generatingBody": "Building seekbar preview images…",
+  "sprite.successTitle": "Sprite Generated",
+  "sprite.failureTitle": "Sprite Generation Failed",
+  "sprite.errorNoPath": "Could not get file path",
+  "sprite.errorNoDir": "Could not get sprite directory",
+  "sprite.statusGenerated": "Generated",
+  "sprite.statusNotGenerated": "Not generated",
+  "sprite.extensionName": "Seek Preview",
+  "sprite.previewOverlay.label": "Seek bar preview",
+  "sprite.settings.position.label": "Badge position",
+  "sprite.settings.position.options.topRight": "Top right",
+  "sprite.settings.position.options.bottomRight": "Bottom right",
+  "sprite.settings.position.options.bottomLeft": "Bottom left",
+  "sprite.settings.position.options.topLeft": "Top left",
+  "sprite.settings.show_badge.label": "Show generated badge",
+  "sprite.settings.show_in_viewer.label": "Show badge in viewer too"
 }

@@ -3,33 +3,37 @@
   "name": "Video Contact Sheet",
   "description": "動画からコンタクトシート（フレーム一覧）を生成する",
   "author": "WhiteCanvas Dev",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "media:write", "ffmpeg:exec", "thumb:write", "metadata:write"],
   "entry": "plugins/main.js",
   "hooks": ["thumb-generated", "contact-sheet:generate", "contact-sheet:enqueue", "media-deleted", "selection-changed", "media-focused", "settings-changed"],
-  "previewOverlay": { "label": "コンタクトシート" },
+  "previewOverlay": { "label": "コンタクトシート", "labelKey": "contactSheet.previewOverlay.label" },
+  "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "settings": {
     "position": {
       "type": "select",
       "label": "バッジ表示位置",
+      "labelKey": "contactSheet.settings.position.label",
       "options": [
-        { "label": "右上", "value": "top-right" },
-        { "label": "右下", "value": "bottom-right" },
-        { "label": "左下", "value": "bottom-left" },
-        { "label": "左上", "value": "top-left" }
+        { "label": "右上", "labelKey": "contactSheet.settings.position.options.topRight", "value": "top-right" },
+        { "label": "右下", "labelKey": "contactSheet.settings.position.options.bottomRight", "value": "bottom-right" },
+        { "label": "左下", "labelKey": "contactSheet.settings.position.options.bottomLeft", "value": "bottom-left" },
+        { "label": "左上", "labelKey": "contactSheet.settings.position.options.topLeft", "value": "top-left" }
       ],
       "default": "bottom-right"
     },
     "show_badge": {
       "type": "boolean",
       "label": "生成済みバッジを表示する",
+      "labelKey": "contactSheet.settings.show_badge.label",
       "default": true
     },
     "show_in_viewer": {
       "type": "boolean",
       "label": "ビューアーにもバッジを表示する",
+      "labelKey": "contactSheet.settings.show_in_viewer.label",
       "default": false
     }
   },

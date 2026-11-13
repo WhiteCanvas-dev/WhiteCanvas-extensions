@@ -3,33 +3,37 @@
   "name": "Sprite Video",
   "description": "動画からシークバープレビュー用スプライトシートと VTT を生成する",
   "author": "WhiteCanvas Dev",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "ffmpeg:exec", "thumb:write"],
   "entry": "plugins/main.js",
   "hooks": ["sprite-video:generate", "sprite-video:enqueue", "media-deleted", "media:reindex", "media-focused", "app-started", "settings-changed"],
-  "previewOverlay": { "label": "シークバープレビュー" },
+  "previewOverlay": { "label": "シークバープレビュー", "labelKey": "sprite.previewOverlay.label" },
+  "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "settings": {
     "position": {
       "type": "select",
       "label": "バッジ表示位置",
+      "labelKey": "sprite.settings.position.label",
       "options": [
-        { "label": "右上", "value": "top-right" },
-        { "label": "右下", "value": "bottom-right" },
-        { "label": "左下", "value": "bottom-left" },
-        { "label": "左上", "value": "top-left" }
+        { "label": "右上", "labelKey": "sprite.settings.position.options.topRight", "value": "top-right" },
+        { "label": "右下", "labelKey": "sprite.settings.position.options.bottomRight", "value": "bottom-right" },
+        { "label": "左下", "labelKey": "sprite.settings.position.options.bottomLeft", "value": "bottom-left" },
+        { "label": "左上", "labelKey": "sprite.settings.position.options.topLeft", "value": "top-left" }
       ],
       "default": "bottom-right"
     },
     "show_badge": {
       "type": "boolean",
       "label": "生成済みバッジを表示する",
+      "labelKey": "sprite.settings.show_badge.label",
       "default": true
     },
     "show_in_viewer": {
       "type": "boolean",
       "label": "ビューアーにもバッジを表示する",
+      "labelKey": "sprite.settings.show_in_viewer.label",
       "default": false
     }
   },
