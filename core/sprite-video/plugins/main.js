@@ -9,30 +9,7 @@ var THUMB_W = 160;
 var THUMB_H = 90;
 var COLS    = 10;
 
-app.i18n.registerLocale('ja', {
-  'sprite.regenerateLabel':    'スプライトを再生成',
-  'sprite.generatingTitle':    'スプライトを生成中',
-  'sprite.generatingBody':     'シークバープレビュー用の画像を生成しています',
-  'sprite.successTitle':       'スプライト生成完了',
-  'sprite.failureTitle':       'スプライト生成失敗',
-  'sprite.errorNoPath':        'ファイルパスを取得できませんでした',
-  'sprite.errorNoDir':         'スプライトディレクトリを取得できませんでした',
-  'sprite.statusGenerated':    '生成済み',
-  'sprite.statusNotGenerated': '未生成',
-  'sprite.extensionName':      'シークプレビュー',
-});
-app.i18n.registerLocale('en', {
-  'sprite.regenerateLabel':    'Regenerate Sprite',
-  'sprite.generatingTitle':    'Generating Sprite',
-  'sprite.generatingBody':     'Building seekbar preview images…',
-  'sprite.successTitle':       'Sprite Generated',
-  'sprite.failureTitle':       'Sprite Generation Failed',
-  'sprite.errorNoPath':        'Could not get file path',
-  'sprite.errorNoDir':         'Could not get sprite directory',
-  'sprite.statusGenerated':    'Generated',
-  'sprite.statusNotGenerated': 'Not generated',
-  'sprite.extensionName':      'Seek Preview',
-});
+// 翻訳は locales/ja.json・locales/en.json（manifest の locales）。設定の項目名もここから引くので、1 か所にまとめる（T186）
 
 // ── プレビューオーバーレイ（生成済みバッジ） ─────────────────────
 var currentMediaId = null;

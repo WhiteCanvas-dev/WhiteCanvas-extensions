@@ -1,24 +1,5 @@
 // ── i18n ──────────────────────────────────────────────────────
-app.i18n.registerLocale('ja', {
-  'contactSheet.regenerateLabel': 'コンタクトシートを再生成',
-  'contactSheet.successTitle':    'コンタクトシート生成完了',
-  'contactSheet.failureTitle':    'コンタクトシート生成失敗',
-  'contactSheet.errorNoPath':     'ファイルパスを取得できませんでした',
-  'contactSheet.errorNoFrameDir': 'フレームディレクトリを取得できませんでした',
-  'contactSheet.statusGenerated':    '生成済み',
-  'contactSheet.statusNotGenerated': '未生成',
-  'contactSheet.extensionName':      'コンタクトシート',
-});
-app.i18n.registerLocale('en', {
-  'contactSheet.regenerateLabel': 'Regenerate Contact Sheet',
-  'contactSheet.successTitle':    'Contact Sheet Generated',
-  'contactSheet.failureTitle':    'Contact Sheet Failed',
-  'contactSheet.errorNoPath':     'Could not get file path',
-  'contactSheet.errorNoFrameDir': 'Could not get frame directory',
-  'contactSheet.statusGenerated':    'Generated',
-  'contactSheet.statusNotGenerated': 'Not generated',
-  'contactSheet.extensionName':      'Contact Sheet',
-});
+// 翻訳は locales/ja.json・locales/en.json（manifest の locales）。設定の項目名もここから引くので、1 か所にまとめる（T186）
 
 // ffprobe / フレーム抽出 1 回あたりの上限。1 枚はキーフレームへのシーク + デコードだけなので通常 1 秒未満。
 // 超えたらコアが ffmpeg を止めて失敗にする（固まった ffmpeg でキューが止まらないため。T142）
