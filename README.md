@@ -111,3 +111,9 @@ WhiteCanvas の公式 Extension と Skin です。
 ## このリポジトリについて
 
 WhiteCanvas 本体のリポジトリから自動で反映しています。フォルダの中を直接書き換えても、次の反映で上書きされます。
+
+## ライセンス / License
+
+[MIT License](LICENSE)。各 Extension のフォルダにも同じ `LICENSE` があり、`.wce` にも入っています。
+
+Each extension folder has the same `LICENSE`, and it is also included in the `.wce`.
