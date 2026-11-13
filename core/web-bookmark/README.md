@@ -9,6 +9,7 @@ The web bookmark extension. Add web pages and online videos to your library from
 - Adds a "Register Web Bookmark" button to the icon panel
 - Fetches the page title and thumbnail from the URL and shows a preview before you register it
 - For a direct link to an image, uses the image itself as the thumbnail
+- Adds "Refresh Metadata" to the right-click menu of web bookmarks. It fetches the title and thumbnail again, and the site's adapter (if any) refreshes its own details, such as the view count
 
 ## How to use
 
