@@ -8,31 +8,31 @@ WhiteCanvas の公式 Extension と Skin です。
 
 名前のリンクはソース、「入手」のリンクは `.wce` のダウンロードページです。
 
-このリポジトリに置いているのは、アプリと一体のコア Extension だけです。それ以外の Extension・Skin は、1 つにつき 1 つのリポジトリで公開しています（外部の作者が作るときと同じ形）。
+このリポジトリに置いているのは、アプリと一体のコア Extension のソースだけです。コア Extension はアプリに入っていて、アプリの更新でだけ新しくなるので、ここでは `.wce` を配っていません（読むためのソースです）。それ以外の Extension・Skin は、1 つにつき 1 つのリポジトリで公開しています（外部の作者が作るときと同じ形）。
 
 ## 種類
 
 | 種類 | 置き場所 | 入れ方 |
 |---|---|---|
-| コア Extension | このリポジトリの [`core/`](core) | アプリに入っています。外せません |
+| コア Extension | このリポジトリの [`core/`](core) | アプリに入っています。外せません。アプリの更新でだけ新しくなります |
 | 同梱 Extension | それぞれのリポジトリ | アプリに入っています。使わないものは無効にできます |
 | 追加 Extension | それぞれのリポジトリ | 必要な人だけ入れます |
 | Skin | それぞれのリポジトリ | 必要な人だけ入れます |
 
 ## コア Extension
 
-アプリの基本機能を受け持ちます。
+アプリの基本機能を受け持ちます。アプリに入っていて、アプリの更新でだけ新しくなります（「探す」には出ません）。
 
-| 名前 | 説明 | 入手 |
-|---|---|---|
-| [Thumb Image](core/thumb-image) | 画像・動画・書庫のサムネイルを作る | [.wce](../../releases/tag/thumb-image) |
-| [Meta Image](core/meta-image) | 画像の大きさ・形式・EXIF を読み取る | [.wce](../../releases/tag/meta-image) |
-| [Meta Video](core/meta-video) | 動画の長さ・解像度などを読み取り、代表の 1 コマをサムネイルにする | [.wce](../../releases/tag/meta-video) |
-| [Sprite Video](core/sprite-video) | 動画のシークバーに出すプレビュー画像を作る | [.wce](../../releases/tag/sprite-video) |
-| [Video Contact Sheet](core/video-contact-sheet) | 動画のコマを並べた一覧（コンタクトシート）を作る | [.wce](../../releases/tag/video-contact-sheet) |
-| [ZIP/CBZ アーカイブハンドラ](core/archive-zip) | ZIP・CBZ の中の画像や動画を、展開せずにライブラリで扱う | [.wce](../../releases/tag/archive-zip) |
-| [Folder Tree](core/folder-tree) | 左のパネルにフォルダツリーを出し、フォルダで絞り込む | [.wce](../../releases/tag/folder-tree) |
-| [Web ブックマーク登録](core/web-bookmark) | Web の動画や画像の URL を、ライブラリにブックマークとして登録する | [.wce](../../releases/tag/web-bookmark) |
+| 名前 | 説明 |
+|---|---|
+| [Thumb Image](core/thumb-image) | 画像・動画・書庫のサムネイルを作る |
+| [Meta Image](core/meta-image) | 画像の大きさ・形式・EXIF を読み取る |
+| [Meta Video](core/meta-video) | 動画の長さ・解像度などを読み取り、代表の 1 コマをサムネイルにする |
+| [Sprite Video](core/sprite-video) | 動画のシークバーに出すプレビュー画像を作る |
+| [Video Contact Sheet](core/video-contact-sheet) | 動画のコマを並べた一覧（コンタクトシート）を作る |
+| [ZIP/CBZ アーカイブハンドラ](core/archive-zip) | ZIP・CBZ の中の画像や動画を、展開せずにライブラリで扱う |
+| [Folder Tree](core/folder-tree) | 左のパネルにフォルダツリーを出し、フォルダで絞り込む |
+| [Web ブックマーク登録](core/web-bookmark) | Web の動画や画像の URL を、ライブラリにブックマークとして登録する |
 
 ## 同梱 Extension
 
@@ -104,7 +104,7 @@ WhiteCanvas の公式 Extension と Skin です。
 
 ## バージョンと対応する WhiteCanvas
 
-- このリポジトリ（コア Extension）の Release は Extension ごとに 1 件です（タグは Extension の ID）。本文の表に、入手できる版と、その版が動く WhiteCanvas のバージョンが出ています。`.wce` のファイル名は `<id>-<version>.wce` で、直近 3 版と、対応する WhiteCanvas のバージョンごとの最後の版を残しています。
+- このリポジトリ（コア Extension）には Release がありません。コア Extension はアプリに入っている版で動き、アプリの更新でだけ新しくなります。
 - それぞれのリポジトリで公開しているものは、版ごとに Release があります（タグは `v<version>`）。
 - アプリが読む一覧（バージョン・ダウンロード URL・sha256）は [WhiteCanvas-registry](https://github.com/WhiteCanvas-dev/WhiteCanvas-registry) の `index.json` です。
 
