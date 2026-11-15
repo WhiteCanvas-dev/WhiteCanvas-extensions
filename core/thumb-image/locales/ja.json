@@ -1,0 +1,3 @@
+{
+  "thumbImage.manifest.description": "サムネイル生成コア Extension。generatePending でキューに積み、Rust フォールバック（image crate / ffmpeg）が並列処理する。"
+}

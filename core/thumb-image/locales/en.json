@@ -1,0 +1,3 @@
+{
+  "thumbImage.manifest.description": "The core extension for thumbnails. generatePending adds items to the queue, and the Rust fallback (image crate / ffmpeg) processes them in parallel."
+}

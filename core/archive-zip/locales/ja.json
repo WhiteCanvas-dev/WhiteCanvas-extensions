@@ -1,0 +1,4 @@
+{
+  "archiveZip.manifest.name": "ZIP/CBZ アーカイブハンドラ",
+  "archiveZip.manifest.description": "ZIP・CBZ 書庫をバーチャル展開して内部の画像・動画ファイルをライブラリに登録します。JS側でUI登録（右クリックメニュー）、Native側で読み取り処理を担うハイブリッド Extension です。RAR/7Z 等を追加するための Extension のリファレンス実装です。"
+}

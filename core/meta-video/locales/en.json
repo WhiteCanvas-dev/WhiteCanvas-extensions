@@ -1,0 +1,3 @@
+{
+  "metaVideo.manifest.description": "Extracts video metadata and generates a thumbnail from a representative frame (uses ffmpeg / ffprobe)."
+}

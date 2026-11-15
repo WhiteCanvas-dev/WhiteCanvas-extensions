@@ -1,0 +1,3 @@
+{
+  "metaVideo.manifest.description": "動画メタデータ抽出と代表フレームサムネイル生成（ffmpeg/ffprobe 利用）"
+}

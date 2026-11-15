@@ -16,5 +16,6 @@
   "sprite.settings.position.options.bottomLeft": "左下",
   "sprite.settings.position.options.topLeft": "左上",
   "sprite.settings.show_badge.label": "生成済みバッジを表示する",
-  "sprite.settings.show_in_viewer.label": "ビューアーにもバッジを表示する"
+  "sprite.settings.show_in_viewer.label": "ビューアーにもバッジを表示する",
+  "sprite.manifest.description": "動画からシークバープレビュー用スプライトシートと VTT を生成する"
 }

@@ -16,5 +16,6 @@
   "sprite.settings.position.options.bottomLeft": "Bottom left",
   "sprite.settings.position.options.topLeft": "Top left",
   "sprite.settings.show_badge.label": "Show generated badge",
-  "sprite.settings.show_in_viewer.label": "Show badge in viewer too"
+  "sprite.settings.show_in_viewer.label": "Show badge in viewer too",
+  "sprite.manifest.description": "Generates a sprite sheet and a VTT file from videos for seek bar previews."
 }

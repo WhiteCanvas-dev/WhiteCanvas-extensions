@@ -1,0 +1,4 @@
+{
+  "archiveZip.manifest.name": "ZIP/CBZ Archive Handler",
+  "archiveZip.manifest.description": "Expands ZIP and CBZ archives virtually and adds the images and videos inside to the library. A hybrid extension: JS adds the UI (context menu) and Native code reads the archives. It is the reference implementation for extensions that add RAR, 7Z, and other formats."
+}
