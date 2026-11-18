@@ -24,7 +24,8 @@ To expand every archive in a source automatically, turn on "Auto-expand archives
 
 ## Good to know
 
-- Inside an archive, these files are added: images (jpg, jpeg, png, gif, webp, bmp, tiff) and videos (mp4, mov, avi, mkv, webm). Other files and macOS metadata (`__MACOSX/`, `.DS_Store`) are skipped.
+- Inside an archive, these files are added: images (jpg, jpeg, png, gif, webp, bmp, tiff) and videos (mp4, mov, avi, mkv, webm). Other files and macOS metadata (`__MACOSX/`, `.DS_Store`) are skipped. If no image is found by extension (for example, files zipped while they still had a download-in-progress name such as `01.jpg.fdmdownload`), the first bytes of each file are checked and images are added.
+- Zips whose central directory has broken extra fields, which cannot be opened normally, are opened without reading the extra fields.
 - RAR/CBR and 7Z/CB7 archives are handled by separate extensions (archive-rar, archive-7z). The automatic expansion and syncing described above are run by this extension for those formats too.
 - This is a core extension bundled with the app. It can be disabled but not uninstalled. Disabling it stops expanding ZIP/CBZ archives and showing their contents.
 
