@@ -26,6 +26,7 @@ Shows the folders of each source as a tree in the left panel. Click a folder to 
 ## Good to know
 
 - While the folder list is loading, "Loading the folder list…" appears below the tree. In a large library, this can take a while right after startup (while the library check runs).
+- Sources are listed in the same order as Settings → Sources. Drag a row there to reorder them, and the tree follows right away.
 - A folder that only contains subfolders (no files of its own) still appears in the tree. Clicking it shows everything in its subfolders.
 - This is a core extension bundled with the app. It can be disabled but not uninstalled. Disabling it removes the folder tree from the left panel.
 

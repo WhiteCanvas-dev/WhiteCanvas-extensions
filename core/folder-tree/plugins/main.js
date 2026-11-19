@@ -356,7 +356,15 @@ function treeHasFilterValue(nodes, value) {
 // 監視ではファイルをコピーするたびに届くので、開いているフォルダと絞り込み中の強調はそのまま残す
 // （以前はソースの追加・削除のときだけだったので毎回畳んでいた）。強調は対象が消えたときだけ外す。
 // 検索の絞り込み（pill）には触らない（以前から library-changed では外していない）
-app.hooks.register('library-changed', function () {
+app.hooks.register('library-changed', function (payload) {
+  // ソースの並べ替え（設定 → ソース のドラッグ）は中身が変わらないので、ソースの一覧だけを読み直して並べ替える。
+  // フォルダ一覧（folderList）は重いので読まない（T228）
+  if (payload && payload.reason === 'sources-reordered' && state.loaded) {
+    state.sources = app.source.list() || [];
+    renderHtml();
+    registerSearchSuggestions();
+    return;
+  }
   loadAndRender();
   if (state.activeFilter && !treeHasFilterValue(buildTree(), state.activeFilter.value)) {
     state.activeFilter = null;
