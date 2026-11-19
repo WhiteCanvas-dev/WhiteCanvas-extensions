@@ -97,13 +97,28 @@ function probeDuration(filePath) {
   } catch (e) { return 0; }
 }
 
-// 動画の長さに応じたサムネイル抽出間隔（秒）
-// 最大フレーム数を ~200 枚に収める
-function calcInterval(durationSec) {
+// 動画の長さに応じたコマの間隔（秒）。いちばん細かい段階（high）の値
+function baseInterval(durationSec) {
   if (durationSec < 120)  return 2;   // 2分未満: 2秒間隔
   if (durationSec < 600)  return 5;   // 10分未満: 5秒間隔
   if (durationSec < 3600) return 10;  // 1時間未満: 10秒間隔
   return 30;                           // 1時間以上: 30秒間隔
+}
+
+// 設定の細かさ（density）ごとの間隔の倍率。コマを 1 枚ずつ ffmpeg で切り出すので、生成時間はコマ数にほぼ比例する。
+// 軽い段階は間隔を広げてコマ数を減らす（T231。high が以前の作りで、いちばん重い）
+var DENSITY_FACTOR = { high: 1, medium: 2, low: 4 };
+
+function calcInterval(durationSec) {
+  var factor = DENSITY_FACTOR[app.settings.get('density')] || DENSITY_FACTOR.medium;
+  var base = baseInterval(durationSec);
+  var interval = base * factor;
+  // 広げた間隔が短い動画の半分を超えるとコマが 1 枚になり、シークバーのどこに乗せても同じ絵になる。
+  // 2 コマは取れる間隔まで戻す（high の間隔より細かくはしない。high は以前と同じ結果にする）
+  if (factor > 1 && interval * 2 > durationSec) {
+    interval = Math.max(base, Math.floor(durationSec / 2));
+  }
+  return interval;
 }
 
 // WebVTT ファイル内容を生成

@@ -7,15 +7,15 @@ Makes the small preview images you see when you hover over the seek bar in the v
 ## What it does
 
 - Makes a set of preview frames (a "sprite") for each video
-- Picks the gap between frames from the video's length: every 2 seconds under 2 minutes, 5 seconds under 10 minutes, 10 seconds under 1 hour, and 30 seconds for longer videos
+- Picks the gap between frames from the video's length and the "Frame density" setting. "Fine" uses every 2 seconds under 2 minutes, 5 seconds under 10 minutes, 10 seconds under 1 hour, and 30 seconds for longer videos. "Normal" doubles the gap and "Coarse" makes it four times as long (short videos still get at least 2 frames)
 - Shows a badge on the preview in the right panel: colored when the sprite is made, pale gray when it is not yet made (hover it to see which)
 - Adds "Regenerate Sprite" to the right-click menu for videos
 
 ## How to use
 
-Sprites are made automatically when videos are imported. To turn this off, use "Auto-generate sprites" under Settings → General settings → Performance (on by default). Sprites already made are still shown when it is off.
+Make a sprite by right-clicking a video (or several selected videos) and choosing "Regenerate Sprite". To make sprites automatically for imported videos, turn on "Auto-generate sprites" under Settings → General settings → Performance (off by default, because making sprites takes a while). Sprites already made are still shown when it is off.
 
-To make a sprite again, right-click a video (or several selected videos) and choose "Regenerate Sprite".
+The time it takes grows with the number of frames. If it takes too long, choose a coarser "Frame density" below.
 
 ## Settings
 
@@ -23,6 +23,7 @@ Change these under Settings → Extension → Sprite Video.
 
 | Setting | What it controls | Default |
 |---|---|---|
+| Frame density | How many frames the preview uses: Fine (slowest) / Normal (half of Fine) / Coarse (a quarter of Fine). Sprites already made are not changed; use "Regenerate Sprite" to rebuild them | Normal |
 | Badge position | Which corner of the preview the badge sits in: top right / bottom right / bottom left / top left | Bottom right |
 | Show generated badge | Shows the badge on the preview | On |
 | Show badge in viewer too | Also shows the badge in the viewer | Off |
