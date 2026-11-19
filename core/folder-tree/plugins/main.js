@@ -1,7 +1,7 @@
 // フォルダツリーパネル Extension
 // app.source.list() / folderList() でソース・フォルダを取得し、
 // HTML ツリーを生成して app.ui.setSidePanelHtml() で描画する。
-// クリックは panel-action フックで受け取り展開/折り畳みと絞り込みを制御する。
+// クリックは panel-action フックで受け取る。行のクリックで絞り込み、横の展開ボタンで開閉する（T226）。
 
 // ── i18n ──────────────────────────────────────────────────────
 app.i18n.registerLocale('ja', {
@@ -11,6 +11,8 @@ app.i18n.registerLocale('ja', {
   'folderTree.navTooltip':          'フォルダ',
   'folderTree.sourceSuggestion':    'ソース',
   'folderTree.folderSuggestion':    'フォルダ',
+  'folderTree.expand':              '開く',
+  'folderTree.collapse':            '閉じる',
 });
 app.i18n.registerLocale('en', {
   'folderTree.header':              'Folders',
@@ -19,6 +21,8 @@ app.i18n.registerLocale('en', {
   'folderTree.navTooltip':          'Folders',
   'folderTree.sourceSuggestion':    'Source',
   'folderTree.folderSuggestion':    'Folder',
+  'folderTree.expand':              'Expand',
+  'folderTree.collapse':            'Collapse',
 });
 
 var state = {
@@ -183,8 +187,14 @@ function renderHtml() {
       + ' data-filter-label="' + escAttr(node.filterLabel || node.label) + '"'
       + ' style="padding-left:' + indent + 'px">';
 
-    // chevron エリア
-    html += '<span class="fp-chevron' + (isExpanded ? ' fp-chevron--open' : '') + '">';
+    // chevron エリア。開閉はここを押したときだけ（行のほかの場所は絞り込むだけ。T226）。
+    // コアは押した要素から近い data-action を拾うので、ここに toggle を置くと行の click より先に拾われる
+    html += '<span class="fp-chevron' + (isExpanded ? ' fp-chevron--open' : '') + '"';
+    if (node.hasChildren) {
+      html += ' data-action="toggle" data-node-id="' + escAttr(node.id) + '" role="button"'
+        + ' aria-label="' + escAttr(app.i18n.t(isExpanded ? 'folderTree.collapse' : 'folderTree.expand')) + '"';
+    }
+    html += '>';
     if (node.hasChildren) html += svgChevron(isExpanded);
     html += '</span>';
 
@@ -246,7 +256,7 @@ app.hooks.register('app-started', function () {
   loadAndRender();
 });
 
-// パネルアクション（クリックで展開/折り畳み＋絞り込み）
+// パネルアクション: 行のクリックで絞り込み、横の展開ボタン（toggle）で開閉（T226。以前は行のクリックで両方していた）
 app.hooks.register('panel-action', function (payload) {
   if (payload.panelId !== 'folders') return;
 
@@ -258,23 +268,22 @@ app.hooks.register('panel-action', function (payload) {
     return;
   }
 
-  if (payload.action === 'click') {
-    // 展開 / 折り畳み
-    if (payload.hasChildren) {
-      if (state.expandedIds[payload.nodeId]) {
-        delete state.expandedIds[payload.nodeId];
-      } else {
-        state.expandedIds[payload.nodeId] = true;
-      }
-    }
-
-    // 絞り込みフィルター（同一クリックで解除）
-    var prevVal = state.activeFilter ? state.activeFilter.value : null;
-    if (prevVal === payload.filterValue) {
-      state.activeFilter = null;
-      app.search.clearFilter('library');
-      app.search.clearFilter('folder');
+  if (payload.action === 'toggle') {
+    // 開閉だけ。絞り込みは変えない
+    if (state.expandedIds[payload.nodeId]) {
+      delete state.expandedIds[payload.nodeId];
     } else {
+      state.expandedIds[payload.nodeId] = true;
+    }
+    renderHtml();
+    return;
+  }
+
+  if (payload.action === 'click') {
+    // 絞り込みだけ（開閉はしない）。絞り込み中の行をもう一度押しても外さない（外すのは「全件表示」。T226。
+    // 以前は同じ行のクリックで外れ、開いているソースを押すと閉じて全件に戻っていた）
+    var prevVal = state.activeFilter ? state.activeFilter.value : null;
+    if (prevVal !== payload.filterValue) {
       var pillLabel = payload.filterLabel || payload.label;
       state.activeFilter = { label: pillLabel, value: payload.filterValue };
       if (payload.filterValue.indexOf('library:') === 0) {

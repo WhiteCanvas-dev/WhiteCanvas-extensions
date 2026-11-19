@@ -17,8 +17,8 @@ Shows the folders of each source as a tree in the left panel. Click a folder to 
 | Action | What happens |
 |---|---|
 | Click "Folders" in the icon panel | Opens the folder tree in the left panel |
-| Click a source or folder | Filters to it, and opens or closes it if it has subfolders |
-| Click the same source or folder again | Clears the filter |
+| Click a source or folder | Filters to it (does not open or close it). Clicking the one you are filtering to again keeps the filter |
+| Click the ▶ next to it | Opens or closes its subfolders (does not change the filter) |
 | Click "Show All" | Clears the filter and shows everything |
 | Type `source:` or `folder:` in the search bar | Shows sources or folders to pick from |
 
