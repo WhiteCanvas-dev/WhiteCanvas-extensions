@@ -15,6 +15,8 @@ app.i18n.registerLocale('ja', {
   'folderTree.collapse':            '閉じる',
   'folderTree.loading':             'フォルダの一覧を読み込んでいます…',
   'folderTree.loadingHint':         '起動した直後は、ライブラリの確認（起動時のスキャン）が終わるまで時間がかかることがあります',
+  'folderTree.rescanFolder':        'このフォルダを再スキャン',
+  'folderTree.rescanSource':        'このソースを再スキャン',
 });
 app.i18n.registerLocale('en', {
   'folderTree.header':              'Folders',
@@ -27,6 +29,8 @@ app.i18n.registerLocale('en', {
   'folderTree.collapse':            'Collapse',
   'folderTree.loading':             'Loading the folder list…',
   'folderTree.loadingHint':         'Right after startup, this can take a while until the library check (startup scan) finishes',
+  'folderTree.rescanFolder':        'Rescan this folder',
+  'folderTree.rescanSource':        'Rescan this source',
 });
 
 var state = {
@@ -59,6 +63,8 @@ function buildTree() {
         label: name,
         filterLabel: 'folder: ' + name,
         filterValue: 'folder:' + libraryId + ':' + storagePath.replace(/ /g, '%20'),
+        libraryId: libraryId,
+        storagePath: storagePath,
         children: [],
         hasChildren: false
       };
@@ -102,6 +108,8 @@ function buildTree() {
       label: src.name || src.full_path,
       filterLabel: 'source: ' + (src.name || src.full_path),
       filterValue: 'library:' + src.library_id,
+      libraryId: src.library_id,
+      storagePath: '',
       children: rootChildren,
       hasChildren: rootChildren.length > 0
     };
@@ -191,6 +199,13 @@ function renderHtml() {
       + ' data-filter-value="' + escAttr(node.filterValue) + '"'
       + ' data-label="' + escAttr(node.label) + '"'
       + ' data-filter-label="' + escAttr(node.filterLabel || node.label) + '"'
+      + ' data-library-id="' + escAttr(node.libraryId) + '"'
+      + ' data-storage-path="' + escAttr(node.storagePath) + '"'
+      // 右クリックのメニュー（本体が出し、選ぶと panel-action の rescan が届く。T227）
+      + ' data-context-menu="' + escAttr(JSON.stringify([{
+        label: app.i18n.t(item.isSource ? 'folderTree.rescanSource' : 'folderTree.rescanFolder'),
+        action: 'rescan'
+      }])) + '"'
       + ' style="padding-left:' + indent + 'px">';
 
     // chevron エリア。開閉はここを押したときだけ（行のほかの場所は絞り込むだけ。T226）。
@@ -286,6 +301,14 @@ app.hooks.register('panel-action', function (payload) {
     app.search.clearFilter('library');
     app.search.clearFilter('folder');
     renderHtml();
+    return;
+  }
+
+  if (payload.action === 'rescan') {
+    // ソース（storagePath が空）ならソース全体、フォルダならその下だけを確かめ直す（T227）。
+    // 裏で始まってすぐ返る。進み具合と完了は本体が通知に出し、終わると library-changed でツリーも読み直す
+    var d = payload.dataset || {};
+    if (d.libraryId) app.source.scan({ libraryId: d.libraryId, folder: d.storagePath || null });
     return;
   }
 
