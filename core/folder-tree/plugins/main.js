@@ -13,6 +13,8 @@ app.i18n.registerLocale('ja', {
   'folderTree.folderSuggestion':    'フォルダ',
   'folderTree.expand':              '開く',
   'folderTree.collapse':            '閉じる',
+  'folderTree.loading':             'フォルダの一覧を読み込んでいます…',
+  'folderTree.loadingHint':         '起動した直後は、ライブラリの確認（起動時のスキャン）が終わるまで時間がかかることがあります',
 });
 app.i18n.registerLocale('en', {
   'folderTree.header':              'Folders',
@@ -23,13 +25,17 @@ app.i18n.registerLocale('en', {
   'folderTree.folderSuggestion':    'Folder',
   'folderTree.expand':              'Expand',
   'folderTree.collapse':            'Collapse',
+  'folderTree.loading':             'Loading the folder list…',
+  'folderTree.loadingHint':         'Right after startup, this can take a while until the library check (startup scan) finishes',
 });
 
 var state = {
   sources: [],
   folders: [],
   expandedIds: {},   // { nodeId: true }
-  activeFilter: null // { label, value } | null
+  activeFilter: null, // { label, value } | null
+  loading: false,    // フォルダ一覧を読んでいる間（T225）
+  loaded: false      // 一度でも読み終えたか
 };
 
 // ── ツリー構築 ─────────────────────────────────────────────────
@@ -203,7 +209,12 @@ function renderHtml() {
     html += '</button>';
   });
 
-  if (state.sources.length === 0) {
+  // 読み込み中は理由を出す（T225。以前は読み終わるまで何も描かず、理由が分からなかった）。
+  // 2 回目以降の読み直しでは、前のツリーを出したまま下に添える
+  if (state.loading) {
+    html += '<div class="fp-loading" data-testid="folder-tree-loading">' + app.i18n.t('folderTree.loading')
+      + '<div style="margin-top:4px;opacity:0.8">' + app.i18n.t('folderTree.loadingHint') + '</div></div>';
+  } else if (state.sources.length === 0) {
     html += '<div class="fp-empty">' + app.i18n.t('folderTree.noSources') + '</div>';
   }
 
@@ -214,8 +225,18 @@ function renderHtml() {
 // ── データ読み込み ─────────────────────────────────────────────
 
 function loadAndRender() {
-  state.sources = app.source.list() || [];
-  state.folders = app.source.folderList() || [];
+  // 先に「読み込み中」を描いてから読む。フォルダ一覧（folderList）は全件分の索引を読むので、OS のキャッシュに無いと
+  // HDD で数秒〜、起動時のスキャンと重なるとさらにかかる。setSidePanelHtml は呼んだ時点で画面に届くので、
+  // 読んでいる間（この Extension のスレッドが止まっている間）も表示は出る（T225）
+  state.loading = true;
+  renderHtml();
+  try {
+    state.sources = app.source.list() || [];
+    state.folders = app.source.folderList() || [];
+    state.loaded = true;
+  } finally {
+    state.loading = false;
+  }
   renderHtml();
   registerSearchSuggestions();
 }
