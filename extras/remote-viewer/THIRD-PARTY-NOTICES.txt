@@ -1,5 +1,5 @@
 remote-viewer — Third-party notices
-==================================
+===================================
 
 The executable in this extension includes the following third-party Rust crates. Each is under its own license, shown below.
 
