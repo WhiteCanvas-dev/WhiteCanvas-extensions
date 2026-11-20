@@ -1,0 +1,123 @@
+<div class="ms">
+  <header class="ms-head">
+    <h1 class="ms-title" data-i18n="remoteViewer.title"></h1>
+    <span class="ms-badge" id="ms-badge"></span>
+    <span class="ms-error" id="ms-error" hidden></span>
+  </header>
+
+  <main class="ms-body">
+    <!-- 待ち受け -->
+    <section class="ms-card">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.server"></h2>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.config.enabled"></span>
+        <input type="checkbox" class="ms-toggle" id="ms-enabled" />
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.config.lan"></span>
+          <small class="ms-hint" data-i18n="remoteViewer.config.lanHint"></small>
+        </span>
+        <input type="checkbox" class="ms-toggle" id="ms-lan" />
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.config.port"></span>
+        <input type="number" class="ms-input ms-input--short" id="ms-port" min="1024" max="65535" />
+      </label>
+      <p class="ms-hint" data-i18n="remoteViewer.config.lifecycle"></p>
+    </section>
+
+    <!-- 接続先と QR -->
+    <section class="ms-card" id="ms-connect">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.connect"></h2>
+      <p class="ms-note" id="ms-connect-off" data-i18n="remoteViewer.connect.off"></p>
+      <p class="ms-warn" id="ms-public" hidden></p>
+      <div id="ms-connect-on" hidden>
+        <div class="ms-urls" id="ms-urls"></div>
+        <div class="ms-qr-wrap">
+          <div class="ms-qr" id="ms-qr"></div>
+          <div class="ms-qr-side">
+            <p class="ms-note" data-i18n="remoteViewer.connect.qrHint"></p>
+            <label class="ms-field">
+              <span data-i18n="remoteViewer.connect.loginUrl"></span>
+              <input type="text" class="ms-input" id="ms-login-url" readonly />
+            </label>
+            <p class="ms-hint" data-i18n="remoteViewer.connect.loginUrlHint"></p>
+            <button type="button" class="ms-btn" id="ms-regen" data-i18n="remoteViewer.connect.regenerate"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- パスワード -->
+    <section class="ms-card">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.password"></h2>
+      <p class="ms-note" id="ms-pw-state"></p>
+      <div class="ms-inline">
+        <input type="password" class="ms-input" id="ms-pw" autocomplete="new-password" />
+        <button type="button" class="ms-btn ms-btn--primary" id="ms-pw-set" data-i18n="remoteViewer.password.set"></button>
+        <button type="button" class="ms-btn" id="ms-pw-clear" data-i18n="remoteViewer.password.clear"></button>
+      </div>
+      <p class="ms-hint" data-i18n="remoteViewer.password.hint"></p>
+      <p class="ms-error-text" id="ms-pw-error" hidden></p>
+    </section>
+
+    <!-- 公開範囲と表示 -->
+    <section class="ms-card">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.scope"></h2>
+      <div class="ms-field">
+        <span data-i18n="remoteViewer.config.sources"></span>
+        <small class="ms-hint" data-i18n="remoteViewer.config.sourcesHint"></small>
+        <div class="ms-sources" id="ms-sources"></div>
+      </div>
+      <label class="ms-field">
+        <span data-i18n="remoteViewer.config.excludeTags"></span>
+        <small class="ms-hint" data-i18n="remoteViewer.config.excludeTagsHint"></small>
+        <input type="text" class="ms-input" id="ms-exclude" />
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.config.allowWrite"></span>
+        <input type="checkbox" class="ms-toggle" id="ms-write" />
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.config.sessionDays"></span>
+          <small class="ms-hint" data-i18n="remoteViewer.config.sessionDaysHint"></small>
+        </span>
+        <input type="number" class="ms-input ms-input--short" id="ms-days" min="0" max="3650" />
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.config.maxEdge"></span>
+          <small class="ms-hint" data-i18n="remoteViewer.config.maxEdgeHint"></small>
+        </span>
+        <input type="number" class="ms-input ms-input--short" id="ms-maxedge" min="256" max="16384" step="256" />
+      </label>
+    </section>
+
+    <div class="ms-actions">
+      <button type="button" class="ms-btn ms-btn--primary" id="ms-save" data-i18n="remoteViewer.save"></button>
+      <span class="ms-saved" id="ms-saved" hidden data-i18n="remoteViewer.saved"></span>
+    </div>
+
+    <!-- ログイン中の機器 -->
+    <section class="ms-card">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.sessions"></h2>
+      <p class="ms-note" id="ms-sessions-empty" data-i18n="remoteViewer.sessions.empty"></p>
+      <table class="ms-table" id="ms-sessions-table" hidden>
+        <thead>
+          <tr>
+            <th data-i18n="remoteViewer.sessions.device"></th>
+            <th data-i18n="remoteViewer.sessions.method"></th>
+            <th data-i18n="remoteViewer.sessions.lastSeen"></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="ms-sessions"></tbody>
+      </table>
+      <button type="button" class="ms-btn" id="ms-revoke-all" data-i18n="remoteViewer.sessions.revokeAll" hidden></button>
+    </section>
+
+    <p class="ms-note ms-foot" data-i18n="remoteViewer.firewallNote"></p>
+  </main>
+</div>

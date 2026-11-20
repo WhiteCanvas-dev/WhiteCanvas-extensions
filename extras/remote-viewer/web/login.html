@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <title>WhiteCanvas</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body class="login-body">
+  <main class="login">
+    <h1 class="login__title" data-i18n="login.title"></h1>
+    <p class="login__hint" data-i18n="login.qrHint"></p>
+    <form class="login__form" id="login-form">
+      <label class="login__label" for="login-password" data-i18n="login.password"></label>
+      <input class="login__input" id="login-password" type="password" autocomplete="current-password" required />
+      <button class="btn btn--primary" type="submit" data-i18n="login.submit"></button>
+      <p class="login__error" id="login-error" role="alert" hidden></p>
+    </form>
+  </main>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/login.js"></script>
+</body>
+</html>
