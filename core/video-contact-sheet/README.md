@@ -20,9 +20,7 @@ Makes a contact sheet for each video: a row of frames taken from across the vide
 
 ## How to use
 
-Contact sheets are made automatically after a video's thumbnail is made. To turn this off, use "Auto-generate contact sheets" under Settings → General settings → Performance (on by default). Contact sheets already made are still shown when it is off.
-
-To make a contact sheet again, right-click a video (or several selected videos) and choose "Regenerate Contact Sheet".
+To make a contact sheet, right-click a video (or several selected videos) and choose "Regenerate Contact Sheet" (the same item makes it again). To make them automatically for imported videos, turn on "Auto-generate contact sheets" under Settings → General settings → Performance (off by default, because importing many videos keeps it working in the background for a long time). When it is on, a contact sheet is made after a video's thumbnail is made. Contact sheets already made are still shown when it is off.
 
 ## Settings
 

@@ -4,7 +4,7 @@
   "description": "動画からコンタクトシート（フレーム一覧）を生成する",
   "descriptionKey": "contactSheet.manifest.description",
   "author": "WhiteCanvas Dev",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "media:write", "ffmpeg:exec", "thumb:write", "metadata:write"],
