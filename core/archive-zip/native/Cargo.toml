@@ -22,6 +22,8 @@ serde_json = "1"
 zip = { version = "9.7", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # 目録の付加情報が壊れていて zip のライブラリが断った書庫を、自前で展開するのに使う（T221。zip が使っているのと同じもの）
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+# UTF-8 の印の無い名前を Shift_JIS として読む（日本語の Windows で作った zip。T245）
+encoding_rs = "0.8"
 base64 = "0.22"
 
 [profile.release]

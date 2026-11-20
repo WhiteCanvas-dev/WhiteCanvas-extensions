@@ -33,12 +33,14 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// 名前。UTF-8 として読めればそのまま、読めなければ CP437（zip 9.7 の `name()` と同じ）
+    /// 名前（UTF-8 → Shift_JIS → CP437 の順。ライブラリで読む書庫と同じ。T245）
     pub fn name(&self) -> String {
-        match std::str::from_utf8(&self.name_raw) {
-            Ok(s) => s.to_string(),
-            Err(_) => self.name_raw.iter().map(|&b| if b < 0x80 { b as char } else { CP437_HIGH[(b - 0x80) as usize] }).collect(),
-        }
+        crate::decode_entry_name(&self.name_raw)
+    }
+
+    /// 前の版の名前（UTF-8 として読めなければ CP437。zip 9.7 の `name()` と同じ）。展開済みの子の名前で頼まれたときに探す
+    pub fn legacy_name(&self) -> String {
+        cp437_name(&self.name_raw)
     }
 
     /// フォルダか（zip 9.7 と同じく、名前が `/` か `\` で終わる）
@@ -207,6 +209,14 @@ pub fn read_prefix(file: &mut File, entry: &Entry, n: usize) -> Result<Vec<u8>, 
     let mut buf = Vec::with_capacity(n);
     decoder(file, entry)?.take(n as u64).read_to_end(&mut buf).map_err(|e| e.to_string())?;
     Ok(buf)
+}
+
+/// UTF-8 として読めればそのまま、読めなければ CP437（zip 9.7 の `name()` と同じ読み方）
+pub fn cp437_name(raw: &[u8]) -> String {
+    match std::str::from_utf8(raw) {
+        Ok(s) => s.to_string(),
+        Err(_) => raw.iter().map(|&b| if b < 0x80 { b as char } else { CP437_HIGH[(b - 0x80) as usize] }).collect(),
+    }
 }
 
 /// CP437 の 0x80〜0xFF（zip 9.7 の cp437.rs と同じ対応）

@@ -14,6 +14,28 @@ use std::path::Path;
 
 mod lenient;
 
+/// エントリの名前を文字にする（T245）。UTF-8 として読めればそのまま（UTF-8 の印のある名前・英数字だけの名前）、
+/// 読めなければ Shift_JIS（日本語の Windows で作った zip は印を付けずに Shift_JIS で書く）、それでも読めなければ CP437
+/// （zip の規格の既定）。以前は UTF-8 でなければ CP437 で読んでいて、日本語の名前が化けていた
+/// （本番の comic の zip 100 件のうち 30 件。例: 「第09巻」が「æµ09è¬」）
+pub fn decode_entry_name(raw: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(raw) {
+        return s.to_string();
+    }
+    if let Some(s) = encoding_rs::SHIFT_JIS.decode_without_bom_handling_and_without_replacement(raw) {
+        return s.into_owned();
+    }
+    // 数バイトだけ壊れた Shift_JIS（実ライブラリにある）は、壊れた所だけ置き換え文字にして日本語で読む。
+    // 置き換えが多い・日本語の文字が無いものは Shift_JIS ではないとみて CP437（前と同じ）
+    let (s, _) = encoding_rs::SHIFT_JIS.decode_without_bom_handling(raw);
+    let replaced = s.chars().filter(|&c| c == '\u{FFFD}').count();
+    let japanese = s.chars().any(|c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}'));
+    if replaced <= 2 && japanese {
+        return s.into_owned();
+    }
+    lenient::cp437_name(raw)
+}
+
 fn main() {
     let stdin = io::stdin();
     // 応答の書き込みは 1 行単位で直列化する（複数スレッドから書くため）
@@ -184,14 +206,7 @@ impl Opened {
                     // by_index_data は目録から読み済みの情報を返すだけで、ファイルを読まない。
                     // by_index はエントリごとに本体の手前までシークするので、一覧には使わない（T216）
                     let entry = archive.by_index_data(i).map_err(|e| e.to_string())?;
-                    let name = match entry.name() {
-                        Ok(name) => name.into_owned(),
-                        Err(e) => {
-                            // 名前を文字にできないエントリは、あとから名前で読めないので一覧に出さない
-                            eprintln!("[archive-zip] エントリ {i} の名前を読めません: {e}");
-                            continue;
-                        }
-                    };
+                    let name = decode_entry_name(entry.name_raw());
                     out.push(Listed { index: i, name, size: entry.size(), is_dir: entry.is_dir(), encrypted: entry.encrypted() });
                 }
                 Ok(out)
@@ -221,7 +236,17 @@ impl Opened {
     fn read(&mut self, entry_path: &str) -> Result<Vec<u8>, String> {
         match self {
             Opened::Lib(archive) => {
-                let mut entry = archive.by_name(entry_path).map_err(|e| e.to_string())?;
+                // 生の名前で引けば目録の表から一度で見つかる（UTF-8 のまま・Shift_JIS に戻した名前）。見つからなければ全部の名前を読み比べる
+                let sjis = encoding_rs::SHIFT_JIS.encode(entry_path).0;
+                let index = archive
+                    .index_for_name_raw(entry_path.as_bytes())
+                    .or_else(|| archive.index_for_name_raw(&sjis))
+                    .filter(|&i| archive.by_index_data(i).is_ok_and(|e| decode_entry_name(e.name_raw()) == entry_path))
+                    .or_else(|| (0..archive.len()).find(|&i| archive.by_index_data(i).is_ok_and(|e| decode_entry_name(e.name_raw()) == entry_path)))
+                    // 前の版（CP437 で読んでいた）の名前で展開済みの子からの依頼も読めるように
+                    .or_else(|| archive.index_for_name(entry_path))
+                    .ok_or_else(|| "specified file not found in archive".to_string())?;
+                let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
                 let mut buf = Vec::with_capacity(entry.size() as usize);
                 std::io::Read::read_to_end(&mut entry, &mut buf).map_err(|e| e.to_string())?;
                 Ok(buf)
@@ -230,6 +255,7 @@ impl Opened {
                 let entry = entries
                     .iter()
                     .find(|e| e.name() == entry_path)
+                    .or_else(|| entries.iter().find(|e| e.legacy_name() == entry_path))
                     .ok_or_else(|| "specified file not found in archive".to_string())?;
                 lenient::read_entry(file, entry)
             }
@@ -423,7 +449,7 @@ mod tests {
 
     /// 目録の付加情報を自由に入れた zip を手で組み立てる（ライブラリでは壊れた付加情報を書けないため）。
     /// エントリは（名前・中身・deflate で圧縮するか・目録の付加情報・フラグ）
-    fn write_raw_zip(name: &str, entries: &[(&str, &[u8], bool, &[u8], u16)]) -> PathBuf {
+    fn write_raw_zip<N: AsRef<[u8]>>(name: &str, entries: &[(N, &[u8], bool, &[u8], u16)]) -> PathBuf {
         fn u16le(v: &mut Vec<u8>, x: u16) {
             v.extend_from_slice(&x.to_le_bytes());
         }
@@ -452,9 +478,9 @@ mod tests {
             for x in [crc.sum(), stored.len() as u32, data.len() as u32] {
                 u32le(&mut body, x);
             }
-            u16le(&mut body, entry_name.len() as u16);
+            u16le(&mut body, entry_name.as_ref().len() as u16);
             u16le(&mut body, 0);
-            body.extend_from_slice(entry_name.as_bytes());
+            body.extend_from_slice(entry_name.as_ref());
             body.extend_from_slice(&stored);
             // 目録
             u32le(&mut central, 0x0201_4b50);
@@ -464,12 +490,12 @@ mod tests {
             for x in [crc.sum(), stored.len() as u32, data.len() as u32] {
                 u32le(&mut central, x);
             }
-            for x in [entry_name.len() as u16, extra.len() as u16, 0, 0, 0] {
+            for x in [entry_name.as_ref().len() as u16, extra.len() as u16, 0, 0, 0] {
                 u16le(&mut central, x);
             }
             u32le(&mut central, 0);
             u32le(&mut central, offset);
-            central.extend_from_slice(entry_name.as_bytes());
+            central.extend_from_slice(entry_name.as_ref());
             central.extend_from_slice(extra);
         }
         let cd_offset = body.len() as u32;
@@ -490,6 +516,41 @@ mod tests {
     }
 
     /// T221: 目録の付加情報が壊れていて zip のライブラリが断る書庫も、付加情報を読まずに一覧と中身が読める
+    // T245: UTF-8 の印の無い Shift_JIS の名前は日本語で読み、前の版の名前（CP437）でも読める
+    #[test]
+    fn shift_jis_names_are_decoded() {
+        let sjis = |s: &str| encoding_rs::SHIFT_JIS.encode(s).0.into_owned();
+        let name = sjis("魔法先生 第09巻/001.jpg");
+        let legacy = lenient::cp437_name(&name);
+        assert_ne!(legacy, "魔法先生 第09巻/001.jpg");
+        for (file, extra) in [("sjis.zip", &[][..]), ("sjis-broken-extra.zip", BROKEN_EXTRA)] {
+            let path = write_raw_zip(file, &[(name.clone(), JPEG, true, extra, 0)]);
+            assert_eq!(list(&path).unwrap(), vec![("魔法先生 第09巻/001.jpg".to_string(), JPEG.len() as i64, "image".to_string())], "{file}");
+            assert_eq!(read(&path, "魔法先生 第09巻/001.jpg").unwrap(), JPEG, "{file}");
+            // 前の版で展開した子は CP437 の名前で頼んでくる
+            assert_eq!(read(&path, &legacy).unwrap(), JPEG, "{file}");
+        }
+    }
+
+    #[test]
+    fn utf8_and_ascii_names_are_unchanged() {
+        // UTF-8 の印のある名前（フラグ 0x800）と英数字だけの名前は、今までどおり
+        let path = write_raw_zip(
+            "utf8.zip",
+            &[("中文 페이지/001.jpg".as_bytes(), JPEG, true, &[][..], 0x800), ("plain/002.png".as_bytes(), PNG, false, &[][..], 0)],
+        );
+        let names: Vec<String> = list(&path).unwrap().into_iter().map(|e| e.0).collect();
+        assert_eq!(names, vec!["中文 페이지/001.jpg".to_string(), "plain/002.png".to_string()]);
+        assert_eq!(read(&path, "中文 페이지/001.jpg").unwrap(), JPEG);
+        assert_eq!(read(&path, "plain/002.png").unwrap(), PNG);
+        // Shift_JIS としても読めない名前（日本語の文字が無い）は CP437（前と同じ）
+        assert_eq!(decode_entry_name(&[0xFF, 0x41]), "\u{00a0}A");
+        // 数バイトだけ壊れた Shift_JIS は、壊れた所だけ置き換え文字にして日本語で読む
+        let mut broken = encoding_rs::SHIFT_JIS.encode("第11巻/a001.jpg").0.into_owned();
+        broken.insert(0, 0xFF);
+        assert_eq!(decode_entry_name(&broken), "\u{FFFD}第11巻/a001.jpg");
+    }
+
     #[test]
     fn archive_with_broken_extra_field_is_read_without_it() {
         let path = write_raw_zip(
