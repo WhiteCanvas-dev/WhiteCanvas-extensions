@@ -101,6 +101,26 @@ function fmtTime(sec) {
 }
 
 
+// 1 枚取り出す。目次（インデックス）の壊れた動画（flv・wmv で実際にある）は、目次を使って飛ぶ（-ss を -i の前）と
+// 1 枚も取り出せない（終了コードが 0 のまま空のファイルだけ残すこともある）ので、失敗したときだけ、読み進めて飛ぶ（-ss を -i の後）→ 先頭の 1 枚、の順に取り直す。
+// 時間切れは app.ffmpeg.exec が例外を投げるので、ここでは取り直さずにそのまま上へ返る（T254。本体のサムネイルと同じ）
+function extractOneFrame(mediaId, filePath, seek, vf, outName, outPath) {
+  var tail = ['-vframes', '1', '-vf', vf, '-q:v', '80', outPath];
+  var tries = [
+    ['-y', '-ss', seek, '-i', filePath].concat(tail),
+    ['-y', '-i', filePath, '-ss', seek].concat(tail),
+    ['-y', '-i', filePath].concat(tail),
+  ];
+  var first = null;
+  for (var t = 0; t < tries.length; t++) {
+    var r = app.ffmpeg.exec(tries[t], { useGpu: t === 0, timeout_ms: FFMPEG_TIMEOUT_MS });
+    if (r && r.exit_code === 0 && app.thumb.fileExists(mediaId, outName)) return r;
+    if (r && r.exit_code === 0) r = { exit_code: -1, stderr: 'フレームを書き出しませんでした' };
+    if (!first) first = r;
+  }
+  return first; // どれも駄目なら、最初の理由（いちばん手がかりが多い）を返す
+}
+
 // ffmpeg でフレームを抽出してフレームキャッシュに保存する
 // { useGpu: true } でコアが GPU デコードを自動注入し、失敗時は CPU にフォールバックする
 // 一時停止チェック + フレームごとに進捗を emit する
@@ -120,11 +140,7 @@ function extractFrames(mediaId, filePath, frameDir, count, durationSec) {
     // SAR(非正方形ピクセル)を先に解消してから width に合わせてスケール
     // 例: 1920x1080 SAR=81:256 → display 607x1080(縦長) → 480x854 で保存
     var vf = 'scale=iw*sar:ih,setsar=1,scale=' + maxWidth + ':-2';
-    var result = app.ffmpeg.exec(
-      ['-y', '-ss', seek, '-i', filePath,
-       '-vframes', '1', '-vf', vf, '-q:v', '80', outPath],
-      { useGpu: true, timeout_ms: FFMPEG_TIMEOUT_MS }
-    );
+    var result = extractOneFrame(mediaId, filePath, seek, vf, outName, outPath);
     if (result && result.exit_code === 0) success++;
     else lastError = result ? String(result.stderr || '').slice(-400).trim() : 'no result';
     app.event.emit('video-contact-sheet:progress', {

@@ -177,6 +177,8 @@ function generateSprite(mediaId) {
     + ',pad=' + THUMB_W + ':' + THUMB_H + ':(ow-iw)/2:(oh-ih)/2';
 
   var framePaths = [];
+  // 目次を使って飛べない動画と分かったら true（T254）
+  var outputSeek = false;
   for (var i = 0; i < frameCount; i++) {
     // フレーム抽出の前に一時停止チェック（フレーム単位での中断）
     var paused = app.spriteQueue.isPaused();
@@ -186,7 +188,8 @@ function generateSprite(mediaId) {
     }
 
     var seekSec   = i * interval;
-    var framePath = dirInfo.path + '/sptmp_' + pad4(i) + '.webp';
+    var frameName = 'sptmp_' + pad4(i) + '.webp';
+    var framePath = dirInfo.path + '/' + frameName;
     framePaths.push(framePath);
 
     // 再生成時は既存フレームを使わない。初回生成の一時停止再開時のみ使い回す。
@@ -199,11 +202,38 @@ function generateSprite(mediaId) {
       continue;
     }
 
-    var fr = app.ffmpeg.exec(
-      ['-v', 'error', '-y', '-ss', String(seekSec), '-i', fileInfo.path,
-       '-vf', vfSingle, '-vframes', '1', '-q:v', '80', framePath],
-      { useGpu: true, timeout_ms: frameTimeoutMs }
-    );
+    var fr = null;
+    if (!outputSeek) {
+      fr = app.ffmpeg.exec(
+        ['-v', 'error', '-y', '-ss', String(seekSec), '-i', fileInfo.path,
+         '-vf', vfSingle, '-vframes', '1', '-q:v', '80', framePath],
+        { useGpu: true, timeout_ms: frameTimeoutMs }
+      );
+      // 終了コードが 0 のまま空のファイルだけ残すこともある（目次の壊れた flv で実際にあった）
+      if (fr && fr.exit_code === 0 && !app.thumb.fileExists(mediaId, frameName)) {
+        fr = { exit_code: -1, stderr: 'フレームを書き出しませんでした' };
+      }
+    }
+    if (!fr || fr.exit_code !== 0) {
+      // 目次（インデックス）の壊れた動画（flv・wmv で実際にある）は、目次を使って飛ぶ（-ss を -i の前）と取り出せない。
+      // 読み進めて飛ぶ（-ss を -i の後）で取り直し、うまくいけば残りのコマもその方法で取る（毎コマ 2 回走らせない）。
+      // 先頭の 1 枚で代えることはしない（全部のコマが同じ絵になる）。時間切れは exec が例外を投げるので、ここには来ない（T254）
+      var retry = app.ffmpeg.exec(
+        ['-v', 'error', '-y', '-i', fileInfo.path, '-ss', String(seekSec),
+         '-vf', vfSingle, '-vframes', '1', '-q:v', '80', framePath],
+        { useGpu: false, timeout_ms: frameTimeoutMs }
+      );
+      if (retry && retry.exit_code === 0 && !app.thumb.fileExists(mediaId, frameName)) {
+        retry = { exit_code: -1, stderr: 'フレームを書き出しませんでした' };
+      }
+      if (retry && retry.exit_code === 0) {
+        if (!outputSeek) console.log('[sprite-video] 目次を使って飛べないので、読み進めて飛ぶ方法に切り替える: ' + fileInfo.path);
+        outputSeek = true;
+        fr = retry;
+      } else if (!fr) {
+        fr = retry;
+      }
+    }
     if (!fr || fr.exit_code !== 0) {
       // エラーは stderr 末尾に出るため末尾 400 文字を取る
       var errMsg = fr ? fr.stderr.slice(-400).trim() : '不明';
