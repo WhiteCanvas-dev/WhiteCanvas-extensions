@@ -12,7 +12,8 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
   - **Bookshelf**: folders, archives and images on a bookshelf
 - Click "History" in the sidebar to see the files you opened in the browser, newest first (20 items, the same on your phone and your PC). Click one to go to its folder and open it. Remove one with the × on the right, or all of them with "Clear history"
 - Bookmark folders you visit often (☆ at the right of the breadcrumbs) and open them from the list that "Bookmarks" in the sidebar shows. The same bookmarks show on your phone and your PC
-  - Group bookmarks into folders ("New folder" to create one, the pencil to rename it, × to delete it; deleting moves its bookmarks out). Drag the handle at the left of a row to move a bookmark into a folder or out of it (on a phone, drag with your finger)
+  - Group bookmarks into folders, and put folders inside folders (up to 5 levels). "New folder" creates one at the top level and ＋ on a folder creates one inside it. The pencil renames a folder and × deletes it (its folders and bookmarks move up one level)
+  - Press and hold an item (or drag it with a mouse) to pick it up. Drop it on a folder to put it inside, or above / below another item to reorder (folders and bookmarks alike). Drop it on "move to the top level" at the bottom to take it out
 - Search with the same syntax as the app (for example `tag:travel rating:4`). Inside a folder it searches that folder; on the source list it searches the whole library. You can sort too
 - Play videos. Containers browsers cannot play (such as TS) are rewrapped as MP4 first
   - Previous / next video (among the videos in the current list) and repeat (off, all, one). With repeat off, playback continues to the end of the list and stops

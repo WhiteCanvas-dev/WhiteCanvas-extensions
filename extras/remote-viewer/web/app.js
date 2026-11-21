@@ -45,7 +45,6 @@
     logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     newFolder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
     history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -640,8 +639,10 @@
     state.query = '';
     $('search').value = '';
   }
-  // ブックマークの画面: フォルダ（開閉できる。中にブックマーク）→ フォルダに入っていないブックマークの順（T249）。
-  // 左端のつまみをドラッグして、フォルダへ入れる・フォルダの外へ出す
+  // ブックマークの画面（T249・T250）: フォルダの木。同じ階層の中では「フォルダ → ブックマーク」の順に、保存の並びのまま出す。
+  // フォルダは開閉でき、中にフォルダを作れる（深さ 5 段まで）。項目を長押しして（マウスは押したまま動かして）動かす:
+  // ブックマークはフォルダへ入れる・並べ替える、フォルダはほかのフォルダの前後へ並べ替える・中へ入れる
+  var BM_MAX_DEPTH = 5;
   function bmOpenFolders() {
     try { return JSON.parse(store('bmOpen') || '[]') || []; } catch (e) { return []; }
   }
@@ -650,6 +651,46 @@
     if (open) list.push(id);
     store('bmOpen', JSON.stringify(list));
   }
+  function bmFolderById(id) {
+    return state.bmFolders.filter(function (f) { return f.id === id; })[0] || null;
+  }
+  // 親のフォルダの ID（無い ID を指していればいちばん上 = null）
+  function bmParentOf(f) {
+    return f.parent && bmFolderById(f.parent) ? f.parent : null;
+  }
+  // ブックマークの入っているフォルダ（無いフォルダを指していればいちばん上 = null）
+  function bmFolderOf(b) {
+    return b.folder && bmFolderById(b.folder) ? b.folder : null;
+  }
+  function bmChildFolders(parent) {
+    return state.bmFolders.filter(function (f) { return bmParentOf(f) === parent; });
+  }
+  function bmChildBookmarks(parent) {
+    return state.bookmarks.filter(function (b) { return bmFolderOf(b) === parent; });
+  }
+  function bmDepth(id) {
+    var d = 0;
+    var cur = id;
+    while (cur && d <= state.bmFolders.length) {
+      d++;
+      var f = bmFolderById(cur);
+      cur = f ? bmParentOf(f) : null;
+    }
+    return d;
+  }
+  // id が ancestor そのもの、またはその中にあるか
+  function bmWithin(id, ancestor) {
+    var cur = id;
+    var steps = 0;
+    while (cur && steps <= state.bmFolders.length) {
+      if (cur === ancestor) return true;
+      var f = bmFolderById(cur);
+      cur = f ? bmParentOf(f) : null;
+      steps++;
+    }
+    return false;
+  }
+
   function bookmarkRow(b) {
     var row = pageRow(svgIcon(ICON.folder, 28), bookmarkName(b), bookmarkWhere(b), '', function () {
       goToFolder(b);
@@ -659,87 +700,87 @@
       changeBookmark({ remove: { lib: b.lib, path: b.path } });
     }, t('bm.remove'));
     row.classList.add('prow--bm');
-    var grip = el('span', 'prow__grip');
-    grip.title = t('bm.drag');
-    grip.setAttribute('aria-label', t('bm.drag'));
-    grip.appendChild(svgIcon(ICON.grip, 18));
-    grip.addEventListener('pointerdown', function (e) { startBookmarkDrag(e, b, row); });
-    row.insertBefore(grip, row.firstChild);
+    row.bmItem = { kind: 'bm', b: b };
+    attachBmDrag(row);
     return row;
+  }
+  function headButton(icon, label, onClick) {
+    var x = el('button', 'prow__x bmf__btn');
+    x.type = 'button';
+    x.title = label;
+    x.setAttribute('aria-label', label);
+    x.appendChild(svgIcon(icon, 18));
+    x.addEventListener('click', onClick);
+    return x;
+  }
+  function folderSection(f, open) {
+    var isOpen = open.indexOf(f.id) >= 0;
+    var subFolders = bmChildFolders(f.id);
+    var inside = bmChildBookmarks(f.id);
+    var sec = el('section', 'bmf' + (isOpen ? ' bmf--open' : ''));
+    sec.setAttribute('data-folder', f.id);
+    var head = el('div', 'prow bmf__head');
+    var toggle = el('button', 'prow__go bmf__toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    var chev = el('span', 'bmf__chev');
+    chev.appendChild(svgIcon(ICON.chevron, 16));
+    toggle.appendChild(chev);
+    var th = el('div', 'prow__thumb bmf__icon');
+    th.appendChild(svgIcon(ICON.folder, 28));
+    toggle.appendChild(th);
+    var text = el('div', 'prow__text');
+    text.appendChild(el('div', 'prow__name bmf__name', f.name));
+    toggle.appendChild(text);
+    toggle.appendChild(el('div', 'bmf__count', String(subFolders.length + inside.length)));
+    toggle.addEventListener('click', function () {
+      setBmFolderOpen(f.id, !isOpen);
+      renderPage();
+    });
+    head.appendChild(toggle);
+    if (bmDepth(f.id) < BM_MAX_DEPTH) {
+      head.appendChild(headButton(ICON.newFolder, t('bm.newSubfolder'), function () { createBmFolder(f.id); }));
+    }
+    head.appendChild(headButton(ICON.edit, t('bm.rename'), function () { startFolderRename(sec, f); }));
+    head.appendChild(headButton(ICON.close, t('bm.removeFolder'), function () {
+      changeFolders({ remove: { id: f.id } }).then(function (r) { if (r) toast(t('bm.folderRemoved')); });
+    }));
+    head.bmItem = { kind: 'folder', f: f };
+    attachBmDrag(head);
+    sec.appendChild(head);
+    if (isOpen) {
+      var body = el('div', 'bmf__body');
+      if (!subFolders.length && !inside.length) body.appendChild(el('div', 'bmf__empty', t('bm.dropHere')));
+      renderBmLevel(body, f.id, open);
+      sec.appendChild(body);
+    }
+    return sec;
+  }
+  // ひとつの階層: フォルダ → ブックマーク
+  function renderBmLevel(container, parent, open) {
+    bmChildFolders(parent).forEach(function (f) { container.appendChild(folderSection(f, open)); });
+    bmChildBookmarks(parent).forEach(function (b) { container.appendChild(bookmarkRow(b)); });
   }
   function renderBookmarksPage() {
     view.innerHTML = '';
-    var folders = state.bmFolders;
-    if (!state.bookmarks.length && !folders.length) {
+    if (!state.bookmarks.length && !state.bmFolders.length) {
       setStatus(t('side.noBookmarks'));
       return;
     }
     setStatus('');
-    var known = {};
-    folders.forEach(function (f) { known[f.id] = true; });
-    var open = bmOpenFolders();
-    folders.forEach(function (f) {
-      var inside = state.bookmarks.filter(function (b) { return b.folder === f.id; });
-      var isOpen = open.indexOf(f.id) >= 0;
-      var sec = el('section', 'bmf' + (isOpen ? ' bmf--open' : ''));
-      sec.setAttribute('data-folder', f.id);
-      var head = el('div', 'prow bmf__head');
-      var toggle = el('button', 'prow__go bmf__toggle');
-      toggle.type = 'button';
-      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      var chev = el('span', 'bmf__chev');
-      chev.appendChild(svgIcon(ICON.chevron, 16));
-      toggle.appendChild(chev);
-      var th = el('div', 'prow__thumb bmf__icon');
-      th.appendChild(svgIcon(ICON.folder, 28));
-      toggle.appendChild(th);
-      var text = el('div', 'prow__text');
-      text.appendChild(el('div', 'prow__name bmf__name', f.name));
-      toggle.appendChild(text);
-      toggle.appendChild(el('div', 'bmf__count', String(inside.length)));
-      toggle.addEventListener('click', function () {
-        setBmFolderOpen(f.id, !isOpen);
-        renderPage();
-      });
-      head.appendChild(toggle);
-      var ren = el('button', 'prow__x bmf__btn');
-      ren.type = 'button';
-      ren.title = t('bm.rename');
-      ren.setAttribute('aria-label', t('bm.rename'));
-      ren.appendChild(svgIcon(ICON.edit, 18));
-      ren.addEventListener('click', function () { startFolderRename(sec, f); });
-      head.appendChild(ren);
-      var rm = el('button', 'prow__x bmf__btn');
-      rm.type = 'button';
-      rm.title = t('bm.removeFolder');
-      rm.setAttribute('aria-label', t('bm.removeFolder'));
-      rm.appendChild(svgIcon(ICON.close, 18));
-      rm.addEventListener('click', function () {
-        changeFolders({ remove: { id: f.id } }).then(function (r) { if (r) toast(t('bm.folderRemoved')); });
-      });
-      head.appendChild(rm);
-      sec.appendChild(head);
-      if (isOpen) {
-        var body = el('div', 'bmf__body');
-        if (!inside.length) body.appendChild(el('div', 'bmf__empty', t('bm.dropHere')));
-        inside.forEach(function (b) { body.appendChild(bookmarkRow(b)); });
-        sec.appendChild(body);
-      }
-      view.appendChild(sec);
-    });
-    // フォルダに入っていないもの（消えたフォルダを指すものも、ここに出す）
-    var top = el('div', 'bm-top');
-    state.bookmarks.forEach(function (b) {
-      if (!b.folder || !known[b.folder]) top.appendChild(bookmarkRow(b));
-    });
-    view.appendChild(top);
+    var root = el('div', 'bm-root');
+    renderBmLevel(root, null, bmOpenFolders());
+    view.appendChild(root);
+    // ドラッグ中だけ出す、いちばん上の階層へ出すところ
+    view.appendChild(el('div', 'bm-root-zone', t('bm.dropRoot')));
+    view.appendChild(el('p', 'bm-hint', t('bm.hint')));
   }
 
   // フォルダの名前をその場で変える（Enter・外を押すと決める。Esc でやめる）
   function startFolderRename(sec, f) {
     var head = sec.querySelector('.bmf__head');
     var toggle = sec.querySelector('.bmf__toggle');
-    if (!head || !toggle || sec.querySelector('.bmf__input')) return;
+    if (!head || !toggle || head.querySelector('.bmf__input')) return;
     var input = el('input', 'bmf__input');
     input.type = 'text';
     input.value = f.name;
@@ -767,7 +808,8 @@
     input.select();
   }
 
-  // フォルダを作る・名前を変える・消す。応答のフォルダとブックマークで描き直す。戻り値は応答（失敗なら null）
+  var BM_ERRORS = { tooManyFolders: 'bm.tooManyFolders', folderTooDeep: 'bm.tooDeep', folderIntoItself: 'bm.intoItself' };
+  // フォルダを作る・名前を変える・消す・移す。応答のフォルダとブックマークで描き直す。戻り値は応答（失敗なら null）
   function changeFolders(body) {
     return api('/api/bookmark-folders', { method: 'POST', body: body })
       .then(function (r) {
@@ -779,112 +821,244 @@
       })
       .catch(function (e) {
         if (e.message === 'login') return null;
-        toast(e.message === 'tooManyFolders' ? t('bm.tooManyFolders') : t('error.write'));
+        toast(t(BM_ERRORS[e.message] || 'error.write'));
         if (state.page === 'bookmarks') renderPage();
         return null;
       });
   }
-  $('bm-new-folder').addEventListener('click', function () {
-    changeFolders({ create: { name: t('bm.newFolderName') } }).then(function (r) {
+  // フォルダを作る（parent の中。null ならいちばん上）。作ったら開いて、すぐ名前を打てるようにする
+  function createBmFolder(parent) {
+    changeFolders({ create: { name: t('bm.newFolderName'), parent: parent } }).then(function (r) {
       if (!r || !r.created) return;
-      // 作ったら開いて、すぐ名前を打てるようにする
+      if (parent) setBmFolderOpen(parent, true);
       setBmFolderOpen(r.created, true);
       renderPage();
       var sec = view.querySelector('.bmf[data-folder="' + r.created + '"]');
-      var f = state.bmFolders.filter(function (x) { return x.id === r.created; })[0];
+      var f = bmFolderById(r.created);
       if (sec && f) {
         sec.scrollIntoView({ block: 'nearest' });
         startFolderRename(sec, f);
       }
     });
-  });
+  }
+  $('bm-new-folder').addEventListener('click', function () { createBmFolder(null); });
 
-  // ブックマークをドラッグしてフォルダへ移す（マウスとタッチの両方。HTML の drag & drop は iPhone のタッチで動かないので、
-  // つまみの pointer イベントで自前に動かす）。フォルダ（見出し・中）の上で離すとそのフォルダへ、
-  // ほかの一覧の上で離すとフォルダの外へ。一覧の外で離す・Esc でやめる
-  var bmDrag = null;
-  function startBookmarkDrag(e, b, row) {
-    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault();
-    var grip = e.currentTarget;
-    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても動く */ }
-    bmDrag = { b: b, row: row, grip: grip, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null, target: undefined };
-    grip.addEventListener('pointermove', onBmDragMove);
-    grip.addEventListener('pointerup', onBmDragEnd);
-    grip.addEventListener('pointercancel', onBmDragCancel);
+  // ─── 長押しで動かす（T250）──────────────────────────────
+  // 指（タッチ・ペン）は長押し（BM_HOLD_MS）で掴み、マウスは押したまま少し動かすと掴む。掴んだら行の写しが指について動き、
+  // 離したところへ移す。一覧の外で離す・Esc でやめる。指は掴むまではふつうにスクロールでき、掴んだあとはスクロールさせない。
+  // HTML の drag & drop は iPhone のタッチで動かないので、pointer イベント（指で掴んだあとの動きは touch イベント）で自前に動かす
+  var BM_HOLD_MS = 400;
+  var bmDrag = null; // 掴んでいるもの（{ item, row, ghost, dy, target }）
+  var bmPress = null; // 押し始め（まだ掴んでいない）
+  function attachBmDrag(row) {
+    row.addEventListener('pointerdown', onBmPress);
+    row.addEventListener('contextmenu', function (e) { if (e.pointerType !== 'mouse') e.preventDefault(); }); // 長押しのメニューを出さない
+  }
+  function onBmPress(e) {
+    if (bmDrag || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // ボタン（× ・鉛筆・作る）と名前の入力欄を押したときは掴まない
+    if (e.target.closest('.prow__x, .bmf__input')) return;
+    var row = e.currentTarget;
+    bmPress = { row: row, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse', timer: null, id: e.pointerId };
+    if (!bmPress.mouse) {
+      bmPress.timer = setTimeout(function () {
+        if (bmPress && bmPress.row === row) beginBmDrag(bmPress.x, bmPress.y);
+      }, BM_HOLD_MS);
+    }
+    document.addEventListener('pointermove', onBmPressMove, true);
+    document.addEventListener('pointerup', onBmPressEnd, true);
+    document.addEventListener('pointercancel', onBmPressEnd, true);
+  }
+  function clearBmPress() {
+    if (bmPress && bmPress.timer) clearTimeout(bmPress.timer);
+    bmPress = null;
+    document.removeEventListener('pointermove', onBmPressMove, true);
+    document.removeEventListener('pointerup', onBmPressEnd, true);
+    document.removeEventListener('pointercancel', onBmPressEnd, true);
+  }
+  function onBmPressMove(e) {
+    if (!bmPress || e.pointerId !== bmPress.id) return;
+    var moved = Math.abs(e.clientX - bmPress.x) > 6 || Math.abs(e.clientY - bmPress.y) > 6;
+    if (!moved) return;
+    if (bmPress.mouse) beginBmDrag(e.clientX, e.clientY); // マウスは動かしたら掴む
+    else clearBmPress(); // 指は長押しの前に動かしたらスクロール（掴まない）
+  }
+  function onBmPressEnd() { clearBmPress(); }
+
+  function beginBmDrag(x, y) {
+    var p = bmPress;
+    clearBmPress();
+    if (!p) return;
+    var row = p.row;
+    var r = row.getBoundingClientRect();
+    var g = row.cloneNode(true);
+    g.classList.add('prow--ghost');
+    g.style.width = r.width + 'px';
+    g.style.left = r.left + 'px';
+    g.style.top = r.top + 'px';
+    document.body.appendChild(g);
+    bmDrag = { item: row.bmItem, row: row, ghost: g, dy: y - r.top, target: null, touch: !p.mouse };
+    row.classList.add('prow--dragging');
+    view.classList.add('view--bm-dragging');
+    document.body.classList.add('bm-dragging');
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 震えなくても動く */ } }
+    document.addEventListener('pointermove', onBmDragPointer, true);
+    document.addEventListener('pointerup', onBmDropPointer, true);
+    document.addEventListener('pointercancel', onBmDragCancelPointer, true);
+    document.addEventListener('touchmove', onBmDragTouch, { capture: true, passive: false });
+    document.addEventListener('touchend', onBmDropTouch, true);
+    document.addEventListener('touchcancel', cancelBmDrag, true);
     document.addEventListener('keydown', onBmDragKey, true);
-  }
-  // 指の下にあるもの: フォルダの ID・null（フォルダの外）・undefined（一覧の外）
-  function bmDropTarget(x, y) {
-    var at = document.elementFromPoint(x, y);
-    if (!at || !view.contains(at)) return undefined;
-    var sec = at.closest('.bmf');
-    return sec ? sec.getAttribute('data-folder') : null;
-  }
-  function markBmDropTarget(target) {
-    view.querySelectorAll('.bmf--over').forEach(function (s) { s.classList.remove('bmf--over'); });
-    view.classList.toggle('view--bm-out', target === null && !!bmDrag && !!bmDrag.b.folder);
-    if (typeof target === 'string') {
-      var sec = view.querySelector('.bmf[data-folder="' + target + '"]');
-      if (sec) sec.classList.add('bmf--over');
-    }
-  }
-  function onBmDragMove(e) {
-    if (!bmDrag || e.pointerId !== bmDrag.id) return;
-    if (!bmDrag.ghost) {
-      if (Math.abs(e.clientX - bmDrag.x) < 4 && Math.abs(e.clientY - bmDrag.y) < 4) return;
-      // 動かし始めたら、行の写しを指について動かす（元の行は薄くする）
-      var r = bmDrag.row.getBoundingClientRect();
-      var g = bmDrag.row.cloneNode(true);
-      g.classList.add('prow--ghost');
-      g.style.width = r.width + 'px';
-      g.style.left = r.left + 'px';
-      bmDrag.dy = bmDrag.y - r.top;
-      document.body.appendChild(g);
-      bmDrag.ghost = g;
-      bmDrag.row.classList.add('prow--dragging');
-    }
-    bmDrag.ghost.style.top = (e.clientY - bmDrag.dy) + 'px';
-    bmDrag.target = bmDropTarget(e.clientX, e.clientY);
-    markBmDropTarget(bmDrag.target);
-    // 画面の上下の端では一覧を送る
-    if (e.clientY < 60) window.scrollBy(0, -12);
-    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    moveBmDrag(x, y);
   }
   function endBmDrag() {
-    if (!bmDrag) return null;
     var d = bmDrag;
     bmDrag = null;
-    d.grip.removeEventListener('pointermove', onBmDragMove);
-    d.grip.removeEventListener('pointerup', onBmDragEnd);
-    d.grip.removeEventListener('pointercancel', onBmDragCancel);
+    document.removeEventListener('pointermove', onBmDragPointer, true);
+    document.removeEventListener('pointerup', onBmDropPointer, true);
+    document.removeEventListener('pointercancel', onBmDragCancelPointer, true);
+    document.removeEventListener('touchmove', onBmDragTouch, { capture: true });
+    document.removeEventListener('touchend', onBmDropTouch, true);
+    document.removeEventListener('touchcancel', cancelBmDrag, true);
     document.removeEventListener('keydown', onBmDragKey, true);
-    if (d.ghost) d.ghost.remove();
+    if (!d) return null;
+    d.ghost.remove();
     d.row.classList.remove('prow--dragging');
-    markBmDropTarget(undefined);
+    view.classList.remove('view--bm-dragging');
+    document.body.classList.remove('bm-dragging');
+    markBmDrop(null);
+    // 離したあとに来るクリック（行を開く・開閉）を 1 回だけ捨てる
+    var swallow = function (e) { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener('click', swallow, true);
+    setTimeout(function () { window.removeEventListener('click', swallow, true); }, 400);
     return d;
   }
-  function onBmDragEnd(e) {
-    if (!bmDrag || e.pointerId !== bmDrag.id) return;
-    var d = endBmDrag();
-    if (!d.ghost) return; // 動かさずに離した
-    var target = bmDropTarget(e.clientX, e.clientY);
-    if (target === undefined) return; // 一覧の外: やめる
-    var from = d.b.folder || null;
-    if (target === from) return;
-    changeBookmark({ move: { lib: d.b.lib, path: d.b.path, folder: target } }).then(function (ok) {
-      if (!ok) return;
-      if (target) {
-        var f = state.bmFolders.filter(function (x) { return x.id === target; })[0];
-        toast(t('bm.movedTo', { name: f ? f.name : '' }));
-      } else {
-        toast(t('bm.movedOut'));
-      }
-    });
-  }
-  function onBmDragCancel() { endBmDrag(); }
+  function cancelBmDrag() { endBmDrag(); }
   function onBmDragKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endBmDrag(); }
+  }
+  function onBmDragPointer(e) {
+    if (!bmDrag || !e.isPrimary) return;
+    if (bmDrag.touch && e.pointerType !== 'mouse') return; // 指の動きは touchmove で受ける
+    moveBmDrag(e.clientX, e.clientY);
+  }
+  function onBmDragTouch(e) {
+    if (!bmDrag) return;
+    e.preventDefault(); // 掴んでいる間はスクロールさせない
+    var tch = e.touches[0];
+    if (tch) moveBmDrag(tch.clientX, tch.clientY);
+  }
+  function onBmDropPointer(e) {
+    if (!bmDrag) return;
+    if (bmDrag.touch && e.pointerType !== 'mouse') return; // 指は touchend で落とす
+    dropBm(e.clientX, e.clientY);
+  }
+  function onBmDragCancelPointer(e) {
+    // 指で掴んでいるときの pointercancel（ブラウザがスクロールに切り替えた）は無視して touch イベントで続ける
+    if (bmDrag && !bmDrag.touch) endBmDrag();
+    else if (bmDrag && e.pointerType === 'mouse') endBmDrag();
+  }
+  function onBmDropTouch(e) {
+    if (!bmDrag) return;
+    var tch = e.changedTouches[0];
+    if (tch) dropBm(tch.clientX, tch.clientY);
+    else endBmDrag();
+  }
+  function moveBmDrag(x, y) {
+    if (!bmDrag) return;
+    bmDrag.ghost.style.top = (y - bmDrag.dy) + 'px';
+    bmDrag.target = bmDropAt(x, y);
+    markBmDrop(bmDrag.target);
+    // 画面の上下の端では一覧を送る
+    if (y < 60) window.scrollBy(0, -14);
+    else if (y > window.innerHeight - 60) window.scrollBy(0, 14);
+  }
+
+  // 離したところに何が起きるか: { parent, before, mark, markEl, into } / null（何もしない）
+  //  parent: 移す先の親のフォルダ（null はいちばん上）
+  //  before: その前に並べる項目（ブックマークは { lib, path }、フォルダは ID。null は最後）
+  function bmSiblingAfter(list, cur, skip) {
+    var i = list.indexOf(cur);
+    for (var k = i + 1; k < list.length; k++) if (list[k] !== skip) return list[k];
+    return null;
+  }
+  function bmDropAt(x, y) {
+    var d = bmDrag;
+    var at = document.elementFromPoint(x, y);
+    if (!at || !view.contains(at)) return null;
+    var row = at.closest('.prow--bm, .bmf__head');
+    var item = d.item;
+    if (row && row !== d.row && row.bmItem) {
+      var r = row.getBoundingClientRect();
+      var frac = (y - r.top) / Math.max(r.height, 1);
+      var over = row.bmItem;
+      if (item.kind === 'bm') {
+        if (over.kind === 'folder') {
+          return { parent: over.f.id, before: null, markEl: row, mark: 'into', into: over.f };
+        }
+        var parent = bmFolderOf(over.b);
+        var sibs = bmChildBookmarks(parent);
+        if (frac < 0.5) return { parent: parent, before: { lib: over.b.lib, path: over.b.path }, markEl: row, mark: 'before' };
+        var next = bmSiblingAfter(sibs, over.b, item.b);
+        return { parent: parent, before: next ? { lib: next.lib, path: next.path } : null, markEl: row, mark: 'after' };
+      }
+      // フォルダを動かしている
+      if (over.kind === 'folder') {
+        if (bmWithin(over.f.id, item.f.id)) return null; // 自分の中へは入れない
+        var fParent = bmParentOf(over.f);
+        if (frac < 0.25) return { parent: fParent, before: over.f.id, markEl: row, mark: 'before' };
+        if (frac > 0.75) {
+          var nf = bmSiblingAfter(bmChildFolders(fParent), over.f, item.f);
+          return { parent: fParent, before: nf ? nf.id : null, markEl: row, mark: 'after' };
+        }
+        return { parent: over.f.id, before: null, markEl: row, mark: 'into', into: over.f };
+      }
+      // ブックマークの上: そのブックマークのある階層のフォルダの最後へ
+      var bParent = bmFolderOf(over.b);
+      if (bParent && bmWithin(bParent, item.f.id)) return null;
+      var sec = row.closest('.bmf');
+      return { parent: bParent, before: null, markEl: sec ? sec.querySelector('.bmf__head') : null, mark: sec ? 'into' : 'root', into: bParent ? bmFolderById(bParent) : null };
+    }
+    if (row === d.row) return null;
+    // 行の無いところ: 空のフォルダの中・いちばん上の階層へ出すところ
+    var empty = at.closest('.bmf__empty');
+    if (empty) {
+      var es = empty.closest('.bmf');
+      var eid = es.getAttribute('data-folder');
+      if (item.kind === 'folder' && bmWithin(eid, item.f.id)) return null;
+      return { parent: eid, before: null, markEl: es.querySelector('.bmf__head'), mark: 'into', into: bmFolderById(eid) };
+    }
+    if (at.closest('.bm-root-zone')) return { parent: null, before: null, markEl: null, mark: 'root' };
+    return null;
+  }
+  function markBmDrop(target) {
+    view.querySelectorAll('.drop-before, .drop-after, .drop-into').forEach(function (e) {
+      e.classList.remove('drop-before', 'drop-after', 'drop-into');
+    });
+    view.classList.toggle('view--bm-root', !!target && target.mark === 'root');
+    if (target && target.markEl) target.markEl.classList.add('drop-' + target.mark);
+  }
+  function dropBm(x, y) {
+    var d = bmDrag;
+    if (!d) return;
+    var target = bmDropAt(x, y);
+    endBmDrag();
+    if (!target) return; // 一覧の外・動かせないところ: やめる
+    var item = d.item;
+    var msg = target.into && target.mark === 'into' ? t('bm.movedTo', { name: target.into.name }) : '';
+    if (item.kind === 'bm') {
+      var from = bmFolderOf(item.b);
+      if (target.parent === from && target.before && target.before.lib === item.b.lib && target.before.path === item.b.path) return;
+      if (!msg && target.parent === null && from !== null) msg = t('bm.movedOut');
+      changeBookmark({ move: { lib: item.b.lib, path: item.b.path, folder: target.parent, before: target.before } })
+        .then(function (ok) { if (ok && msg && target.parent !== from) toast(msg); });
+    } else {
+      if (target.before === item.f.id) return;
+      var fromP = bmParentOf(item.f);
+      if (!msg && target.parent === null && fromP !== null) msg = t('bm.movedOut');
+      changeFolders({ move: { id: item.f.id, parent: target.parent, before: target.before } })
+        .then(function (r) { if (r && msg && target.parent !== fromP) toast(msg); });
+    }
   }
   function renderBookmarkButton() {
     var btn = $('bm-toggle');

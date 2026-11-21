@@ -1333,6 +1333,23 @@ struct BookmarkMove {
     lib: String,
     path: String,
     folder: Option<String>,
+    /// このブックマークの前に並べる（T250。無い・見つからなければ、そのフォルダの最後）
+    #[serde(default)]
+    before: Option<BookmarkPlace>,
+}
+
+/// ブックマークを移す: フォルダを変え、`before` の前（無ければ最後）に並べる。並びは保存の配列の順
+fn move_bookmark(list: &mut Vec<Bookmark>, mv: &BookmarkMove) -> bool {
+    let Some(from) = list.iter().position(|x| x.same_place(&mv.lib, &mv.path)) else { return false };
+    let mut bm = list.remove(from);
+    bm.folder = mv.folder.clone();
+    let at = mv
+        .before
+        .as_ref()
+        .and_then(|b| list.iter().position(|x| x.same_place(&b.lib, &b.path)))
+        .unwrap_or(list.len());
+    list.insert(at, bm);
+    true
 }
 
 /// ブックマークを足す（同じ場所が既にあれば何もしない）/ 外す / フォルダへ移す。戻り値は今の一覧
@@ -1366,10 +1383,9 @@ async fn api_bookmark_change(State(s): State<AppState>, Json(b): Json<BookmarkBo
                     return error(StatusCode::BAD_REQUEST, "bookmarkFolder");
                 }
             }
-            let Some(target) = list.iter_mut().find(|x| x.same_place(&mv.lib, &mv.path)) else {
+            if !move_bookmark(&mut list, &mv) {
                 return error(StatusCode::NOT_FOUND, "notFound");
-            };
-            target.folder = mv.folder;
+            }
         }
         _ => return error(StatusCode::BAD_REQUEST, "bookmark"),
     }
@@ -1379,15 +1395,18 @@ async fn api_bookmark_change(State(s): State<AppState>, Json(b): Json<BookmarkBo
     Json(visible_bookmarks(&s, list)).into_response()
 }
 
-// ─── ブックマークのフォルダ（T249。ユーザーから）─────────────────
-// ブックマークをまとめるフォルダ（1 段だけ。フォルダの中にフォルダは作らない）。機器をまたいで同じものが出るよう、
-// ブックマークと同じく Extension の保存（app.storage の bookmark_folders）に置く。並びは作った順
+// ─── ブックマークのフォルダ（T249・T250。ユーザーから）─────────────
+// ブックマークをまとめるフォルダ。フォルダの中にフォルダを作れる（T250。深さは MAX_FOLDER_DEPTH まで）。
+// 機器をまたいで同じものが出るよう、ブックマークと同じく Extension の保存（app.storage の bookmark_folders）に置く。
+// 並びは保存の配列の順（同じ親のフォルダどうしの順。画面は親ごとに配列の順で並べる）
 
 const BOOKMARK_FOLDERS_KEY: &str = "bookmark_folders";
 /// フォルダの数の上限
 const MAX_BOOKMARK_FOLDERS: usize = 50;
 /// フォルダの名前の長さの上限（文字）
 const MAX_FOLDER_NAME: usize = 64;
+/// フォルダの深さの上限（いちばん上のフォルダが 1）
+const MAX_FOLDER_DEPTH: usize = 5;
 
 #[derive(Debug, Clone, serde::Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -1396,6 +1415,92 @@ pub struct BookmarkFolder {
     pub name: String,
     #[serde(default)]
     pub created_at: u64,
+    /// 親のフォルダの ID（無ければいちばん上。T250。以前の保存には無い）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+}
+
+/// 親のフォルダ（無い ID を指していればいちばん上として扱う）
+fn folder_parent<'a>(folders: &'a [BookmarkFolder], id: &str) -> Option<&'a str> {
+    let p = folders.iter().find(|f| f.id == id)?.parent.as_deref()?;
+    folders.iter().any(|f| f.id == p).then_some(p)
+}
+
+/// フォルダの深さ（いちばん上のフォルダが 1）。壊れた保存で親がぐるぐる回っていても止まる
+fn folder_depth(folders: &[BookmarkFolder], id: &str) -> usize {
+    let mut depth = 1;
+    let mut cur = id;
+    while let Some(p) = folder_parent(folders, cur) {
+        depth += 1;
+        if depth > folders.len() + 1 {
+            break;
+        }
+        cur = p;
+    }
+    depth
+}
+
+/// `id` が `ancestor` そのもの、またはその中（子孫）にあるか
+fn folder_within(folders: &[BookmarkFolder], id: &str, ancestor: &str) -> bool {
+    let mut cur = Some(id);
+    let mut steps = 0;
+    while let Some(c) = cur {
+        if c == ancestor {
+            return true;
+        }
+        steps += 1;
+        if steps > folders.len() + 1 {
+            break;
+        }
+        cur = folder_parent(folders, c);
+    }
+    false
+}
+
+/// フォルダとその中のフォルダの段の数（中にフォルダが無ければ 1）
+fn folder_height(folders: &[BookmarkFolder], id: &str) -> usize {
+    folders
+        .iter()
+        .filter(|f| f.id != id && folder_within(folders, &f.id, id))
+        .map(|f| folder_depth(folders, &f.id) + 1 - folder_depth(folders, id))
+        .max()
+        .unwrap_or(1)
+}
+
+/// フォルダを親 `parent` の中の `before` の前（無ければ最後）へ移す。
+/// 自分の中へは移さない・深さの上限を超えるなら移さない（エラーのコードを返す）
+fn move_folder(folders: &mut Vec<BookmarkFolder>, id: &str, parent: Option<&str>, before: Option<&str>) -> Result<(), &'static str> {
+    let Some(from) = folders.iter().position(|f| f.id == id) else { return Err("notFound") };
+    if let Some(p) = parent {
+        if !folders.iter().any(|f| f.id == p) {
+            return Err("bookmarkFolder");
+        }
+        if folder_within(folders, p, id) {
+            return Err("folderIntoItself");
+        }
+        if folder_depth(folders, p) + folder_height(folders, id) > MAX_FOLDER_DEPTH {
+            return Err("folderTooDeep");
+        }
+    }
+    let mut f = folders.remove(from);
+    f.parent = parent.map(str::to_string);
+    let at = before.and_then(|b| folders.iter().position(|x| x.id == b)).unwrap_or(folders.len());
+    folders.insert(at, f);
+    Ok(())
+}
+
+/// フォルダを消す: 中のフォルダとブックマークは、消したフォルダの親へ出す（消さない）
+fn remove_folder(folders: &mut Vec<BookmarkFolder>, bookmarks: &mut [Bookmark], id: &str) -> bool {
+    let Some(at) = folders.iter().position(|f| f.id == id) else { return false };
+    let parent = folder_parent(folders, id).map(str::to_string);
+    for f in folders.iter_mut().filter(|f| f.parent.as_deref() == Some(id)) {
+        f.parent = parent.clone();
+    }
+    for b in bookmarks.iter_mut().filter(|b| b.folder.as_deref() == Some(id)) {
+        b.folder = parent.clone();
+    }
+    folders.remove(at);
+    true
 }
 
 async fn load_bookmark_folders(s: &Shared) -> Result<Vec<BookmarkFolder>, CoreError> {
@@ -1439,11 +1544,27 @@ struct FolderBody {
     create: Option<FolderCreate>,
     rename: Option<FolderRename>,
     remove: Option<FolderId>,
+    /// フォルダを別の親へ移す・並べ替える（T250）
+    #[serde(rename = "move")]
+    move_to: Option<FolderMove>,
 }
 
 #[derive(Deserialize)]
 struct FolderCreate {
     name: String,
+    /// 作る場所（親のフォルダの ID。無ければいちばん上。T250）
+    #[serde(default)]
+    parent: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FolderMove {
+    id: String,
+    /// 移す先の親（null ならいちばん上）
+    parent: Option<String>,
+    /// このフォルダの前に並べる（無ければその親の最後）
+    #[serde(default)]
+    before: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1457,7 +1578,7 @@ struct FolderId {
     id: String,
 }
 
-/// フォルダを作る / 名前を変える / 消す（中のブックマークはいちばん上へ出す。ブックマークは消さない）。
+/// フォルダを作る / 名前を変える / 消す（中のフォルダとブックマークはひとつ上へ出す。消さない）/ 移す・並べ替える。
 /// 戻り値は `{ folders, bookmarks, created }`（created は作ったフォルダの ID）
 async fn api_bookmark_folder_change(State(s): State<AppState>, Json(b): Json<FolderBody>) -> Response {
     let mut folders = match load_bookmark_folders(&s).await {
@@ -1465,41 +1586,47 @@ async fn api_bookmark_folder_change(State(s): State<AppState>, Json(b): Json<Fol
         Err(e) => return core_error(e),
     };
     let mut created = None;
-    match (b.create, b.rename, b.remove) {
-        (Some(c), None, None) => {
+    match (b.create, b.rename, b.remove, b.move_to) {
+        (Some(c), None, None, None) => {
             let Some(name) = folder_name(&c.name) else { return error(StatusCode::BAD_REQUEST, "folderName") };
             if folders.len() >= MAX_BOOKMARK_FOLDERS {
                 return error(StatusCode::BAD_REQUEST, "tooManyFolders");
             }
+            if let Some(p) = &c.parent {
+                if !folders.iter().any(|f| &f.id == p) {
+                    return error(StatusCode::BAD_REQUEST, "bookmarkFolder");
+                }
+                if folder_depth(&folders, p) + 1 > MAX_FOLDER_DEPTH {
+                    return error(StatusCode::BAD_REQUEST, "folderTooDeep");
+                }
+            }
             let id = auth::random_hex(6);
-            folders.push(BookmarkFolder { id: id.clone(), name, created_at: auth::now_ms() });
+            folders.push(BookmarkFolder { id: id.clone(), name, created_at: auth::now_ms(), parent: c.parent });
             created = Some(id);
         }
-        (None, Some(r), None) => {
+        (None, Some(r), None, None) => {
             let Some(name) = folder_name(&r.name) else { return error(StatusCode::BAD_REQUEST, "folderName") };
             let Some(f) = folders.iter_mut().find(|f| f.id == r.id) else { return error(StatusCode::NOT_FOUND, "notFound") };
             f.name = name;
         }
-        (None, None, Some(rm)) => {
-            if !folders.iter().any(|f| f.id == rm.id) {
-                return error(StatusCode::NOT_FOUND, "notFound");
-            }
+        (None, None, Some(rm), None) => {
             // 先に中のブックマークを外へ出してからフォルダを消す（途中で止まっても、行き先の無いブックマークを残さない）
             let mut list = match load_bookmarks(&s).await {
                 Ok(l) => l,
                 Err(e) => return core_error(e),
             };
-            let mut moved = false;
-            for bm in list.iter_mut().filter(|x| x.folder.as_deref() == Some(rm.id.as_str())) {
-                bm.folder = None;
-                moved = true;
+            if !remove_folder(&mut folders, &mut list, &rm.id) {
+                return error(StatusCode::NOT_FOUND, "notFound");
             }
-            if moved {
-                if let Err(e) = save_bookmarks(&s, &list).await {
-                    return core_error(e);
-                }
+            if let Err(e) = save_bookmarks(&s, &list).await {
+                return core_error(e);
             }
-            folders.retain(|f| f.id != rm.id);
+        }
+        (None, None, None, Some(mv)) => {
+            if let Err(code) = move_folder(&mut folders, &mv.id, mv.parent.as_deref(), mv.before.as_deref()) {
+                let status = if code == "notFound" { StatusCode::NOT_FOUND } else { StatusCode::BAD_REQUEST };
+                return error(status, code);
+            }
         }
         _ => return error(StatusCode::BAD_REQUEST, "bookmarkFolder"),
     }
@@ -1796,6 +1923,74 @@ mod tests {
         let inside: Vec<Bookmark> = serde_json::from_str(r#"[{"lib":"L","libName":"src","path":"a","crumbs":[],"folder":"f1"}]"#).unwrap();
         assert_eq!(inside[0].folder.as_deref(), Some("f1"));
         assert!(serde_json::to_string(&inside[0]).unwrap().contains(r#""folder":"f1""#));
+    }
+
+    fn folder(id: &str, parent: Option<&str>) -> BookmarkFolder {
+        BookmarkFolder { id: id.into(), name: id.into(), created_at: 0, parent: parent.map(str::to_string) }
+    }
+    fn ids(folders: &[BookmarkFolder]) -> Vec<String> {
+        folders.iter().map(|f| format!("{}<{}", f.id, f.parent.as_deref().unwrap_or("-"))).collect()
+    }
+
+    /// フォルダの木: 深さ・子孫・並べ替え・中へ入れる・自分の中へは入れない・深さの上限（T250）
+    #[test]
+    fn folder_tree_moves() {
+        // a ─ b ─ c、d
+        let mut f = vec![folder("a", None), folder("b", Some("a")), folder("c", Some("b")), folder("d", None)];
+        assert_eq!(folder_depth(&f, "c"), 3);
+        assert!(folder_within(&f, "c", "a"));
+        assert!(!folder_within(&f, "d", "a"));
+        assert_eq!(folder_height(&f, "a"), 3);
+        assert_eq!(folder_height(&f, "d"), 1);
+        // d を a の前へ（いちばん上の並べ替え）
+        move_folder(&mut f, "d", None, Some("a")).unwrap();
+        assert_eq!(ids(&f), ["d<-", "a<-", "b<a", "c<b"]);
+        // a を自分の子孫 c の中へは入れない
+        assert_eq!(move_folder(&mut f, "a", Some("c"), None), Err("folderIntoItself"));
+        assert_eq!(move_folder(&mut f, "a", Some("a"), None), Err("folderIntoItself"));
+        // 無い親へは入れない
+        assert_eq!(move_folder(&mut f, "d", Some("x"), None), Err("bookmarkFolder"));
+        // a（3 段）を d の中へ入れると 4 段で収まる
+        move_folder(&mut f, "a", Some("d"), None).unwrap();
+        assert_eq!(folder_depth(&f, "c"), 4);
+        // e ─ g（2 段）を c（4 段目）の中へは入れられない（6 段になる）
+        f.push(folder("e", None));
+        f.push(folder("g", Some("e")));
+        assert_eq!(move_folder(&mut f, "e", Some("c"), None), Err("folderTooDeep"));
+        // 1 段の g は c の中へ入る（5 段）
+        move_folder(&mut f, "g", Some("c"), None).unwrap();
+        assert_eq!(folder_depth(&f, "g"), 5);
+    }
+
+    /// フォルダを消すと、中のフォルダとブックマークは消したフォルダの親へ出す（T250）
+    #[test]
+    fn removing_folder_moves_children_up() {
+        let mut f = vec![folder("a", None), folder("b", Some("a")), folder("c", Some("b"))];
+        let bm = |path: &str, folder: Option<&str>| Bookmark {
+            lib: "L".into(), lib_name: "src".into(), path: path.into(), crumbs: vec![], added_at: 0, folder: folder.map(str::to_string),
+        };
+        let mut list = vec![bm("x", Some("b")), bm("y", Some("c")), bm("z", None)];
+        assert!(remove_folder(&mut f, &mut list, "b"));
+        assert_eq!(ids(&f), ["a<-", "c<a"]);
+        assert_eq!(list.iter().map(|b| b.folder.clone()).collect::<Vec<_>>(), [Some("a".into()), Some("c".into()), None]);
+        assert!(!remove_folder(&mut f, &mut list, "nothing"));
+    }
+
+    /// ブックマークをフォルダへ移し、指定したものの前に並べる（無ければ最後）（T250）
+    #[test]
+    fn bookmarks_move_and_reorder() {
+        let bm = |path: &str| Bookmark { lib: "L".into(), lib_name: "src".into(), path: path.into(), crumbs: vec![], added_at: 0, folder: None };
+        let mut list = vec![bm("a"), bm("b"), bm("c")];
+        let mv = |path: &str, folder: Option<&str>, before: Option<&str>| BookmarkMove {
+            lib: "L".into(), path: path.into(), folder: folder.map(str::to_string),
+            before: before.map(|p| BookmarkPlace { lib: "L".into(), path: p.into() }),
+        };
+        assert!(move_bookmark(&mut list, &mv("c", None, Some("a"))));
+        assert_eq!(list.iter().map(|b| b.path.as_str()).collect::<Vec<_>>(), ["c", "a", "b"]);
+        assert!(move_bookmark(&mut list, &mv("c", Some("f"), None)));
+        assert_eq!(list.iter().map(|b| b.path.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        assert_eq!(list[2].folder.as_deref(), Some("f"));
+        assert!(!move_bookmark(&mut list, &mv("nothing", None, None)));
     }
 
     #[test]
