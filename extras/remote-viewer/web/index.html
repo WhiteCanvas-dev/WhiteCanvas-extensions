@@ -6,6 +6,13 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#111214" />
   <title>WhiteCanvas</title>
+  <!-- ホーム画面に追加したとき、アドレスバーの無いアプリとして開く（T251。iPhone は要素の全画面が無いので、動画は自前の全画面にする） -->
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="WhiteCanvas" />
+  <link rel="apple-touch-icon" href="/static/icon-180.png" />
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body>

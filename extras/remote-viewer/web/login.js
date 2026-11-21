@@ -18,6 +18,33 @@
   // URL に残ったエラーの印を消す（再読み込みで同じ表示を出さない）
   if (e) history.replaceState(null, '', '/login');
 
+  // QR コードの URL を貼り付けてログイン（T251）。URL の t= を取り出し、このページ（アプリ）の中で /auth へ移る。
+  // ホーム画面に追加したアプリで開いていて、パスワードが無い・QR コードを読むと Safari で開いてしまうとき用
+  var pasteForm = document.getElementById('paste-form');
+  var pasteInput = document.getElementById('paste-url');
+  var pasteErr = document.getElementById('paste-error');
+  // ホーム画面のアプリで開いているときは、はじめから開いておく
+  var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (standalone) document.getElementById('login-paste').open = true;
+  pasteForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var raw = pasteInput.value.trim();
+    var token = null;
+    try {
+      token = new URL(raw, location.href).searchParams.get('t');
+    } catch (err) {
+      token = null;
+    }
+    // URL でなく、トークンだけを貼った（16 進の並び）ときも受け付ける
+    if (!token && /^[0-9a-f]{16,}$/i.test(raw)) token = raw;
+    if (!token) {
+      pasteErr.hidden = false;
+      pasteErr.textContent = t('login.pasteInvalid');
+      return;
+    }
+    location.replace('/auth?t=' + encodeURIComponent(token));
+  });
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     errEl.hidden = true;

@@ -18,7 +18,7 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
 - Play videos. Containers browsers cannot play (such as TS) are rewrapped as MP4 first
   - Previous / next video (among the videos in the current list) and repeat (off, all, one). With repeat off, playback continues to the end of the list and stops
   - Over the video, scroll left / right with a wheel or touchpad (swipe left / right on a phone) to seek, and up / down to change the volume. On a keyboard, ← / → seek, ↑ / ↓ change the volume and Space plays or pauses
-  - On iPhones, swipe up / down to change the volume too (pages cannot change a video's volume there, so the sound goes through Web Audio to turn it down). In iPhone full screen (the built-in player) the iPhone handles swipes, so swiping down leaves full screen; use the phone's volume buttons there
+  - On iPhones, swipe up / down to change the volume too (pages cannot change a video's volume there, so the sound goes through Web Audio to turn it down). Full screen on iPhone stretches the player over the whole screen, and swipes still seek and change the volume there (swiping down does not leave full screen). To hide the address bar, open it as a home screen app (see "Use it like an app on iPhone" below)
   - Tap the video to show a wide close button in the middle (with the file name and where it is in the source). Tap anywhere else to hide it
   - For a video you stopped partway, choose "Continue (12:34 / 45:00)" or "From the start" before it opens (one position per video, shared across devices). Moving to the previous or next video continues where you left off
 - Opening an image lets you page through just the images in that folder, in the same viewer as archives (videos, archives and other files are left out, and the order follows the list's sort). If you looked at another image in that folder before, choose "Continue" or "From this image" before it opens (one position per folder, shared across devices). Large images sent at a smaller size show "View original"
@@ -51,6 +51,12 @@ It never deletes, moves or renames files.
 | Downscale images larger than (long edge, px) | Larger images are sent as a smaller copy | 4096 |
 
 Signed-in devices are listed in the tab, and you can sign them out one by one or all at once.
+
+### Use it like an app on iPhone
+
+Open Remote Viewer in Safari and choose "Add to Home Screen" from the share button. The home screen icon then opens it without the address bar (video full screen uses the whole screen too).
+
+The home screen app may not share sign-in with Safari. If the sign-in page appears, sign in with the password, or open "Sign in by pasting the QR code URL" and paste the URL from the QR code (long-press the URL the camera shows and copy it).
 
 ## Good to know
 

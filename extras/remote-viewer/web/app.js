@@ -1769,18 +1769,30 @@
       var p = exit.call(document);
       if (p && p.catch) p.catch(function () {});
     }
+    // 自前の全画面（T251）: 要素の全画面が無いブラウザ（iPhone の Safari）では、プレーヤーを画面いっぱいに広げる。
+    // 以前は動画だけの全画面（標準のプレーヤー。webkitEnterFullscreen）にしていたが、その中のなぞる操作は iOS が受け取り、
+    // 下へなぞると全画面が終わって音量も変えられなかった。ホーム画面に追加したアプリで開けばアドレスバーも出ない
+    var pseudoFs = false;
+    function setPseudoFs(on) {
+      pseudoFs = on;
+      player.classList.toggle('player--pseudo-fs', on);
+      document.documentElement.classList.toggle('pseudo-fs', on);
+      renderFullscreen();
+      poke();
+    }
     function toggleFullscreen() {
+      if (pseudoFs) { setPseudoFs(false); return; }
       if (fullscreenElement()) { exitFullscreen(); return; }
       var req = player.requestFullscreen || player.webkitRequestFullscreen;
       if (req) {
         var q = req.call(player);
         if (q && q.catch) q.catch(function () {});
-      } else if (v && v.webkitEnterFullscreen) {
-        v.webkitEnterFullscreen(); // iPhone は要素の全画面が無いので、動画だけの全画面（標準の操作部）にする
+      } else {
+        setPseudoFs(true);
       }
     }
     function renderFullscreen() {
-      var on = fullscreenElement() === player;
+      var on = pseudoFs || fullscreenElement() === player;
       setIconOf(fsB, on ? ICON.fullscreenExit : ICON.fullscreen);
       setLabel(fsB, t(on ? 'player.exitFullscreen' : 'player.fullscreen'));
     }
@@ -1922,7 +1934,11 @@
     function onKey(e) {
       var tag = e.target && e.target.tagName;
       if ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'TEXTAREA') return; // タグの入力中は奪わない
-      if (e.key === 'Escape') { if (!fullscreenElement()) closeOverlay(); return; }
+      if (e.key === 'Escape') {
+        if (pseudoFs) setPseudoFs(false); // 自前の全画面は Esc で戻す（閉じない）
+        else if (!fullscreenElement()) closeOverlay();
+        return;
+      }
       if (!v) return;
       if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlay(); poke(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); seekBy(5); poke(); }
@@ -1952,6 +1968,10 @@
       document.removeEventListener('fullscreenchange', renderFullscreen);
       document.removeEventListener('webkitfullscreenchange', renderFullscreen);
       if (fullscreenElement() === player) exitFullscreen();
+      if (pseudoFs) {
+        pseudoFs = false;
+        document.documentElement.classList.remove('pseudo-fs');
+      }
     };
     load();
   }

@@ -4,7 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#111214" />
   <title>WhiteCanvas</title>
+  <!-- ホーム画面に追加したとき、アドレスバーの無いアプリとして開く（T251。iPhone は要素の全画面が無いので、動画は自前の全画面にする） -->
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="WhiteCanvas" />
+  <link rel="apple-touch-icon" href="/static/icon-180.png" />
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body class="login-body">
@@ -17,6 +25,18 @@
       <button class="btn btn--primary" type="submit" data-i18n="login.submit"></button>
       <p class="login__error" id="login-error" role="alert" hidden></p>
     </form>
+    <!-- ホーム画面に追加したアプリは Safari とログインが別になることがあり、QR コードを読むと Safari で開いてしまう。
+         QR コードの URL を貼り付けてログインできるようにする（T251） -->
+    <details class="login__paste" id="login-paste">
+      <summary data-i18n="login.pasteToggle"></summary>
+      <p class="login__hint" data-i18n="login.pasteHint"></p>
+      <form class="login__form" id="paste-form">
+        <label class="login__label" for="paste-url" data-i18n="login.pasteLabel"></label>
+        <input class="login__input" id="paste-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+        <button class="btn" type="submit" data-i18n="login.submit"></button>
+        <p class="login__error" id="paste-error" role="alert" hidden></p>
+      </form>
+    </details>
   </main>
   <script src="/static/i18n.js"></script>
   <script src="/static/login.js"></script>

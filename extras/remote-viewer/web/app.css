@@ -572,6 +572,18 @@ body.bm-dragging, body.bm-dragging * { cursor: grabbing !important; }
 }
 .player__screen .video { width: 100%; height: 100%; object-fit: contain; }
 .player:fullscreen { background: #000; }
+/* 自前の全画面（T251。要素の全画面が無い iPhone）: プレーヤーを画面いっぱいに広げ、上のバーにも重ねる。
+   なぞる操作（シーク・音量）は今までどおりプレーヤーが受け取る */
+.player--pseudo-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  background: #000;
+}
+/* 自前の全画面の間は、後ろのページを動かさない（下へなぞってページが動いたり引っ張ったりしないように） */
+html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: none; }
 .player__hint {
   position: absolute;
   top: 50%;
@@ -796,3 +808,8 @@ body.bm-dragging, body.bm-dragging * { cursor: grabbing !important; }
   font: inherit;
 }
 .login__error { margin: 0; color: var(--danger); font-size: 13px; }
+/* QR コードの URL を貼り付けてログイン（T251。ホーム画面のアプリ用。ふだんは畳んでおく） */
+.login__paste { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
+.login__paste summary { cursor: pointer; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.login__paste[open] summary { margin-bottom: 10px; color: var(--text); }
+.login__paste .login__hint { margin-bottom: 12px; }

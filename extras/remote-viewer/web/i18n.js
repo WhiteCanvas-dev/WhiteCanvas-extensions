@@ -112,7 +112,11 @@
       'login.locked': '間違いが続いたので、しばらくログインできません（あと {min} 分）',
       'login.noPassword': 'パスワードが設定されていません。QR コードでログインしてください',
       'login.tokenInvalid': 'この QR コード（URL）は使えません。アプリで新しい QR コードを出してください',
-      'login.error': 'ログインできませんでした'
+      'login.error': 'ログインできませんでした',
+      'login.pasteToggle': 'QR コードの URL を貼り付けてログイン（ホーム画面に追加したアプリなど）',
+      'login.pasteHint': 'QR コードを読むと Safari で開いてしまうときは、カメラで読んだ URL を長押ししてコピーし、ここに貼り付けてください',
+      'login.pasteLabel': 'ログインの URL',
+      'login.pasteInvalid': 'ログインの URL（/auth?t=… の形）を貼り付けてください'
     },
     en: {
       'app.title': 'WhiteCanvas',
@@ -225,7 +229,11 @@
       'login.locked': 'Too many wrong tries. Try again in {min} min',
       'login.noPassword': 'No password is set. Sign in with the QR code',
       'login.tokenInvalid': 'This QR code (URL) no longer works. Show a new QR code in the app',
-      'login.error': 'Could not sign in'
+      'login.error': 'Could not sign in',
+      'login.pasteToggle': 'Sign in by pasting the QR code URL (for the home screen app and so on)',
+      'login.pasteHint': 'If scanning the QR code opens Safari instead, long-press the URL the camera shows, copy it, and paste it here',
+      'login.pasteLabel': 'Sign-in URL',
+      'login.pasteInvalid': 'Paste the sign-in URL (in the form /auth?t=…)'
     }
   };
   var lang = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
