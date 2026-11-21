@@ -1068,13 +1068,15 @@ async fn video_file(State(s): State<AppState>, UrlPath(id): UrlPath<String>, hea
     }
 }
 
-/// 書庫の画像のページ（エントリのパスの順。本体のビューアーと同じ並び）
+/// 書庫の画像のページ（本体のビューアーと同じ並び）。
+/// 本体の `app.archive.listEntries` はページ順（エントリのパスの自然順。本体の T248）で返すので、ここでは並べ替えない
+/// （以前の `sort()` はバイト順で、`9 → 100 → 10` のように並んでいた）
 async fn archive_pages(s: &Shared, id: &str) -> Result<Vec<String>, CoreError> {
     if let Some(p) = lock(&s.pages).get(id) {
         return Ok(p.clone());
     }
     let entries = s.core.call("app.archive.listEntries", json!({ "mediaId": id })).await?;
-    let mut pages: Vec<String> = entries
+    let pages: Vec<String> = entries
         .as_array()
         .cloned()
         .unwrap_or_default()
@@ -1082,7 +1084,6 @@ async fn archive_pages(s: &Shared, id: &str) -> Result<Vec<String>, CoreError> {
         .filter(|e| e["hasImage"].as_bool() == Some(true))
         .filter_map(|e| e["entryPath"].as_str().map(str::to_string))
         .collect();
-    pages.sort();
     let mut cache = lock(&s.pages);
     if cache.len() >= PAGES_CACHE {
         cache.clear();
