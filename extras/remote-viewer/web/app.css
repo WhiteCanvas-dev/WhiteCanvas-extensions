@@ -286,6 +286,60 @@ button { font: inherit; color: inherit; }
 .prow__aside { flex: 0 0 auto; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .prow__x { flex: 0 0 auto; padding: 10px 12px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; }
 .prow__x:hover { color: var(--danger); }
+/* ブックマークのフォルダ（T249）: 見出し（開閉・名前を変える・消す）と中のブックマーク。左端のつまみでドラッグ */
+.prow__grip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  align-self: stretch;
+  color: var(--text-2);
+  cursor: grab;
+  touch-action: none; /* なぞるとドラッグ（一覧のスクロールに使わせない） */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.prow__grip:hover { color: var(--text); }
+.prow--dragging { opacity: 0.35; }
+.prow--ghost {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0.92;
+  pointer-events: none;
+}
+.bmf { border-bottom: 1px solid var(--border); }
+.bmf__head { border-bottom: 0; }
+.bmf__toggle { gap: 6px; }
+.bmf__chev { display: inline-flex; color: var(--text-2); transition: transform 0.15s; }
+.bmf--open .bmf__chev { transform: rotate(90deg); }
+.bmf__icon { background: transparent; color: var(--accent); }
+.bmf__count { flex: 0 0 auto; min-width: 24px; padding: 1px 7px; border-radius: 10px; background: var(--surface); color: var(--text-2); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.bmf__toggle--editing { flex: 0 0 auto; }
+.bmf__toggle--editing .prow__text, .bmf__toggle--editing .bmf__count { display: none; }
+.bmf__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.bmf__body { padding-left: 28px; }
+.bmf__body .prow:last-child { border-bottom: 0; }
+.bmf__empty { padding: 14px 12px; color: var(--text-2); font-size: 13px; }
+/* ドラッグ中: 入れる先のフォルダ・フォルダの外へ出すときの一覧を強調する */
+.bmf--over { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.view--bm-out .bm-top { outline: 2px dashed var(--accent); outline-offset: -2px; min-height: 56px; }
 @media (max-width: 560px) {
   .prow__thumb { width: 52px; height: 52px; }
   .prow__aside { display: none; }
@@ -461,6 +515,12 @@ button { font: inherit; color: inherit; }
 }
 .reader-close__where:empty { display: none; }
 .overlay--chrome-off .reader-close { opacity: 0; pointer-events: none; }
+/* 動画も真ん中の閉じるボタンにファイル名を出すので、左上の閉じるボタンとタイトルは出さない（T249）。
+   閉じるボタンは画面を押したときだけ出す（マウスを動かして操作部が出ただけでは出さない） */
+.overlay--video #ov-close { display: none; }
+.overlay--video .overlay__title { visibility: hidden; }
+.overlay--video .reader-close { display: none; }
+.overlay--video.overlay--close-on .reader-close { display: flex; }
 .overlay__tools { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
 .overlay .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
 .tool {

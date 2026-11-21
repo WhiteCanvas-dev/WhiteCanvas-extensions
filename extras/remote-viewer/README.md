@@ -12,16 +12,19 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
   - **Bookshelf**: folders, archives and images on a bookshelf
 - Click "History" in the sidebar to see the files you opened in the browser, newest first (20 items, the same on your phone and your PC). Click one to go to its folder and open it. Remove one with the × on the right, or all of them with "Clear history"
 - Bookmark folders you visit often (☆ at the right of the breadcrumbs) and open them from the list that "Bookmarks" in the sidebar shows. The same bookmarks show on your phone and your PC
+  - Group bookmarks into folders ("New folder" to create one, the pencil to rename it, × to delete it; deleting moves its bookmarks out). Drag the handle at the left of a row to move a bookmark into a folder or out of it (on a phone, drag with your finger)
 - Search with the same syntax as the app (for example `tag:travel rating:4`). Inside a folder it searches that folder; on the source list it searches the whole library. You can sort too
 - Play videos. Containers browsers cannot play (such as TS) are rewrapped as MP4 first
   - Previous / next video (among the videos in the current list) and repeat (off, all, one). With repeat off, playback continues to the end of the list and stops
   - Over the video, scroll left / right with a wheel or touchpad (swipe left / right on a phone) to seek, and up / down to change the volume. On a keyboard, ← / → seek, ↑ / ↓ change the volume and Space plays or pauses
-  - iPhones do not let pages change the volume, so up / down does nothing there (use the phone's volume buttons)
+  - On iPhones, swipe up / down to change the volume too (pages cannot change a video's volume there, so the sound goes through Web Audio to turn it down). In iPhone full screen (the built-in player) the iPhone handles swipes, so swiping down leaves full screen; use the phone's volume buttons there
+  - Tap the video to show a wide close button in the middle (with the file name and where it is in the source). Tap anywhere else to hide it
+  - For a video you stopped partway, choose "Continue (12:34 / 45:00)" or "From the start" before it opens (one position per video, shared across devices). Moving to the previous or next video continues where you left off
 - Opening an image lets you page through just the images in that folder, in the same viewer as archives (videos, archives and other files are left out, and the order follows the list's sort). If you looked at another image in that folder before, choose "Continue" or "From this image" before it opens (one position per folder, shared across devices). Large images sent at a smaller size show "View original"
 - Read archives like comics (swipe, tap the edges, right-to-left or left-to-right, two-page spreads, a page list, and resume where you left off)
   - For an archive you have read before, choose "Continue (22 / 195)" or "From the start" before it opens
   - Full screen is available (the button at the top right, or F on a keyboard; not in Safari on iPhone)
-  - The page opens on its own. Tap the middle to show the controls and a wide close button in the middle (with the file name and where it is in the source)
+  - The page opens on its own. Tap the middle to show the controls and a wide close button in the middle (with the file name and where it is in the source). While they show, tap anywhere to hide them
   - "Pages" shows the pages in a row a little below the middle of the screen, over the current page, with the current page in the middle. Scroll sideways and click one to jump there
 - View images. Large images are sent as a smaller copy, and "View original" shows the original
 - Change ratings and tags (can be turned off)

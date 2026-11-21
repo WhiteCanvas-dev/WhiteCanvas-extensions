@@ -45,6 +45,9 @@
     logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    newFolder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
     history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     rtl: '<path d="M19.5 5v14" stroke-width="2"/><path d="M15.5 12H4.5M8.5 8l-4 4 4 4"/>',
     ltr: '<path d="M4.5 5v14" stroke-width="2"/><path d="M8.5 12h11M15.5 8l4 4-4 4"/>',
@@ -173,6 +176,7 @@
     folders: [],
     page: 'browse', // browse（フォルダの一覧）/ bookmarks / history
     bookmarks: [], // フォルダのブックマーク（サーバーの保存。機器をまたいで共有）
+    bmFolders: [], // ブックマークをまとめるフォルダ（1 段だけ。サーバーの保存。T249）
     history: [], // ブラウザで開いたもの（サーバーの保存。新しい順）
     pendingOpen: null, // 履歴から移ったあと、一覧が読めたら開くファイルの media_id
   };
@@ -229,6 +233,9 @@
   }
 
   function loadMore() {
+    // 一覧の画面のときだけ続きを読む（履歴・ブックマークの画面は短く、無限スクロールの目印がすぐ見えるので、
+    // ここで止めないと元のフォルダの一覧の続きが後ろに足されていた。T249）
+    if (state.page !== 'browse') return;
     if (state.loading || state.done) return;
     if (!state.files.lib && !state.query) return;
     state.loading = true;
@@ -542,6 +549,7 @@
   $('side-bookmarks').addEventListener('click', function () {
     closeSide();
     showPage('bookmarks');
+    loadBookmarks(); // 別の機器で変えた分（フォルダ・移したもの）も出す
   });
   $('side-history').addEventListener('click', function () {
     closeSide();
@@ -557,6 +565,7 @@
     $('side-history').classList.toggle('side__item--on', state.page === 'history');
     $('search-row').hidden = !browse;
     $('page-action').hidden = state.page !== 'history' || !state.history.length;
+    $('bm-new-folder').hidden = state.page !== 'bookmarks';
     if (!browse) {
       $('order').hidden = true;
       $('bm-toggle').hidden = true;
@@ -631,23 +640,251 @@
     state.query = '';
     $('search').value = '';
   }
+  // ブックマークの画面: フォルダ（開閉できる。中にブックマーク）→ フォルダに入っていないブックマークの順（T249）。
+  // 左端のつまみをドラッグして、フォルダへ入れる・フォルダの外へ出す
+  function bmOpenFolders() {
+    try { return JSON.parse(store('bmOpen') || '[]') || []; } catch (e) { return []; }
+  }
+  function setBmFolderOpen(id, open) {
+    var list = bmOpenFolders().filter(function (x) { return x !== id; });
+    if (open) list.push(id);
+    store('bmOpen', JSON.stringify(list));
+  }
+  function bookmarkRow(b) {
+    var row = pageRow(svgIcon(ICON.folder, 28), bookmarkName(b), bookmarkWhere(b), '', function () {
+      goToFolder(b);
+      reload();
+      window.scrollTo(0, 0);
+    }, function () {
+      changeBookmark({ remove: { lib: b.lib, path: b.path } });
+    }, t('bm.remove'));
+    row.classList.add('prow--bm');
+    var grip = el('span', 'prow__grip');
+    grip.title = t('bm.drag');
+    grip.setAttribute('aria-label', t('bm.drag'));
+    grip.appendChild(svgIcon(ICON.grip, 18));
+    grip.addEventListener('pointerdown', function (e) { startBookmarkDrag(e, b, row); });
+    row.insertBefore(grip, row.firstChild);
+    return row;
+  }
   function renderBookmarksPage() {
     view.innerHTML = '';
-    if (!state.bookmarks.length) {
+    var folders = state.bmFolders;
+    if (!state.bookmarks.length && !folders.length) {
       setStatus(t('side.noBookmarks'));
       return;
     }
     setStatus('');
-    state.bookmarks.forEach(function (b) {
-      var icon = svgIcon(ICON.folder, 28);
-      view.appendChild(pageRow(icon, bookmarkName(b), bookmarkWhere(b), '', function () {
-        goToFolder(b);
-        reload();
-        window.scrollTo(0, 0);
-      }, function () {
-        changeBookmark({ remove: { lib: b.lib, path: b.path } });
-      }, t('bm.remove')));
+    var known = {};
+    folders.forEach(function (f) { known[f.id] = true; });
+    var open = bmOpenFolders();
+    folders.forEach(function (f) {
+      var inside = state.bookmarks.filter(function (b) { return b.folder === f.id; });
+      var isOpen = open.indexOf(f.id) >= 0;
+      var sec = el('section', 'bmf' + (isOpen ? ' bmf--open' : ''));
+      sec.setAttribute('data-folder', f.id);
+      var head = el('div', 'prow bmf__head');
+      var toggle = el('button', 'prow__go bmf__toggle');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      var chev = el('span', 'bmf__chev');
+      chev.appendChild(svgIcon(ICON.chevron, 16));
+      toggle.appendChild(chev);
+      var th = el('div', 'prow__thumb bmf__icon');
+      th.appendChild(svgIcon(ICON.folder, 28));
+      toggle.appendChild(th);
+      var text = el('div', 'prow__text');
+      text.appendChild(el('div', 'prow__name bmf__name', f.name));
+      toggle.appendChild(text);
+      toggle.appendChild(el('div', 'bmf__count', String(inside.length)));
+      toggle.addEventListener('click', function () {
+        setBmFolderOpen(f.id, !isOpen);
+        renderPage();
+      });
+      head.appendChild(toggle);
+      var ren = el('button', 'prow__x bmf__btn');
+      ren.type = 'button';
+      ren.title = t('bm.rename');
+      ren.setAttribute('aria-label', t('bm.rename'));
+      ren.appendChild(svgIcon(ICON.edit, 18));
+      ren.addEventListener('click', function () { startFolderRename(sec, f); });
+      head.appendChild(ren);
+      var rm = el('button', 'prow__x bmf__btn');
+      rm.type = 'button';
+      rm.title = t('bm.removeFolder');
+      rm.setAttribute('aria-label', t('bm.removeFolder'));
+      rm.appendChild(svgIcon(ICON.close, 18));
+      rm.addEventListener('click', function () {
+        changeFolders({ remove: { id: f.id } }).then(function (r) { if (r) toast(t('bm.folderRemoved')); });
+      });
+      head.appendChild(rm);
+      sec.appendChild(head);
+      if (isOpen) {
+        var body = el('div', 'bmf__body');
+        if (!inside.length) body.appendChild(el('div', 'bmf__empty', t('bm.dropHere')));
+        inside.forEach(function (b) { body.appendChild(bookmarkRow(b)); });
+        sec.appendChild(body);
+      }
+      view.appendChild(sec);
     });
+    // フォルダに入っていないもの（消えたフォルダを指すものも、ここに出す）
+    var top = el('div', 'bm-top');
+    state.bookmarks.forEach(function (b) {
+      if (!b.folder || !known[b.folder]) top.appendChild(bookmarkRow(b));
+    });
+    view.appendChild(top);
+  }
+
+  // フォルダの名前をその場で変える（Enter・外を押すと決める。Esc でやめる）
+  function startFolderRename(sec, f) {
+    var head = sec.querySelector('.bmf__head');
+    var toggle = sec.querySelector('.bmf__toggle');
+    if (!head || !toggle || sec.querySelector('.bmf__input')) return;
+    var input = el('input', 'bmf__input');
+    input.type = 'text';
+    input.value = f.name;
+    input.maxLength = 64;
+    input.setAttribute('aria-label', t('bm.folderName'));
+    // 入力欄はボタン（開閉）の外に置く（ボタンの中の入力欄は、ブラウザによってはフォーカスできない）。
+    // 名前を変えている間は、開閉のボタンはアイコンだけにする
+    toggle.classList.add('bmf__toggle--editing');
+    head.insertBefore(input, toggle.nextSibling);
+    var done = false;
+    function finish(save) {
+      if (done) return;
+      done = true;
+      var v = input.value.trim();
+      if (save && v && v !== f.name) changeFolders({ rename: { id: f.id, name: v } });
+      else renderPage();
+    }
+    input.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', function () { finish(true); });
+    input.focus();
+    input.select();
+  }
+
+  // フォルダを作る・名前を変える・消す。応答のフォルダとブックマークで描き直す。戻り値は応答（失敗なら null）
+  function changeFolders(body) {
+    return api('/api/bookmark-folders', { method: 'POST', body: body })
+      .then(function (r) {
+        state.bmFolders = (r && r.folders) || [];
+        state.bookmarks = (r && r.bookmarks) || [];
+        if (state.page === 'bookmarks') renderPage();
+        renderBookmarkButton();
+        return r;
+      })
+      .catch(function (e) {
+        if (e.message === 'login') return null;
+        toast(e.message === 'tooManyFolders' ? t('bm.tooManyFolders') : t('error.write'));
+        if (state.page === 'bookmarks') renderPage();
+        return null;
+      });
+  }
+  $('bm-new-folder').addEventListener('click', function () {
+    changeFolders({ create: { name: t('bm.newFolderName') } }).then(function (r) {
+      if (!r || !r.created) return;
+      // 作ったら開いて、すぐ名前を打てるようにする
+      setBmFolderOpen(r.created, true);
+      renderPage();
+      var sec = view.querySelector('.bmf[data-folder="' + r.created + '"]');
+      var f = state.bmFolders.filter(function (x) { return x.id === r.created; })[0];
+      if (sec && f) {
+        sec.scrollIntoView({ block: 'nearest' });
+        startFolderRename(sec, f);
+      }
+    });
+  });
+
+  // ブックマークをドラッグしてフォルダへ移す（マウスとタッチの両方。HTML の drag & drop は iPhone のタッチで動かないので、
+  // つまみの pointer イベントで自前に動かす）。フォルダ（見出し・中）の上で離すとそのフォルダへ、
+  // ほかの一覧の上で離すとフォルダの外へ。一覧の外で離す・Esc でやめる
+  var bmDrag = null;
+  function startBookmarkDrag(e, b, row) {
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    var grip = e.currentTarget;
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても動く */ }
+    bmDrag = { b: b, row: row, grip: grip, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null, target: undefined };
+    grip.addEventListener('pointermove', onBmDragMove);
+    grip.addEventListener('pointerup', onBmDragEnd);
+    grip.addEventListener('pointercancel', onBmDragCancel);
+    document.addEventListener('keydown', onBmDragKey, true);
+  }
+  // 指の下にあるもの: フォルダの ID・null（フォルダの外）・undefined（一覧の外）
+  function bmDropTarget(x, y) {
+    var at = document.elementFromPoint(x, y);
+    if (!at || !view.contains(at)) return undefined;
+    var sec = at.closest('.bmf');
+    return sec ? sec.getAttribute('data-folder') : null;
+  }
+  function markBmDropTarget(target) {
+    view.querySelectorAll('.bmf--over').forEach(function (s) { s.classList.remove('bmf--over'); });
+    view.classList.toggle('view--bm-out', target === null && !!bmDrag && !!bmDrag.b.folder);
+    if (typeof target === 'string') {
+      var sec = view.querySelector('.bmf[data-folder="' + target + '"]');
+      if (sec) sec.classList.add('bmf--over');
+    }
+  }
+  function onBmDragMove(e) {
+    if (!bmDrag || e.pointerId !== bmDrag.id) return;
+    if (!bmDrag.ghost) {
+      if (Math.abs(e.clientX - bmDrag.x) < 4 && Math.abs(e.clientY - bmDrag.y) < 4) return;
+      // 動かし始めたら、行の写しを指について動かす（元の行は薄くする）
+      var r = bmDrag.row.getBoundingClientRect();
+      var g = bmDrag.row.cloneNode(true);
+      g.classList.add('prow--ghost');
+      g.style.width = r.width + 'px';
+      g.style.left = r.left + 'px';
+      bmDrag.dy = bmDrag.y - r.top;
+      document.body.appendChild(g);
+      bmDrag.ghost = g;
+      bmDrag.row.classList.add('prow--dragging');
+    }
+    bmDrag.ghost.style.top = (e.clientY - bmDrag.dy) + 'px';
+    bmDrag.target = bmDropTarget(e.clientX, e.clientY);
+    markBmDropTarget(bmDrag.target);
+    // 画面の上下の端では一覧を送る
+    if (e.clientY < 60) window.scrollBy(0, -12);
+    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+  }
+  function endBmDrag() {
+    if (!bmDrag) return null;
+    var d = bmDrag;
+    bmDrag = null;
+    d.grip.removeEventListener('pointermove', onBmDragMove);
+    d.grip.removeEventListener('pointerup', onBmDragEnd);
+    d.grip.removeEventListener('pointercancel', onBmDragCancel);
+    document.removeEventListener('keydown', onBmDragKey, true);
+    if (d.ghost) d.ghost.remove();
+    d.row.classList.remove('prow--dragging');
+    markBmDropTarget(undefined);
+    return d;
+  }
+  function onBmDragEnd(e) {
+    if (!bmDrag || e.pointerId !== bmDrag.id) return;
+    var d = endBmDrag();
+    if (!d.ghost) return; // 動かさずに離した
+    var target = bmDropTarget(e.clientX, e.clientY);
+    if (target === undefined) return; // 一覧の外: やめる
+    var from = d.b.folder || null;
+    if (target === from) return;
+    changeBookmark({ move: { lib: d.b.lib, path: d.b.path, folder: target } }).then(function (ok) {
+      if (!ok) return;
+      if (target) {
+        var f = state.bmFolders.filter(function (x) { return x.id === target; })[0];
+        toast(t('bm.movedTo', { name: f ? f.name : '' }));
+      } else {
+        toast(t('bm.movedOut'));
+      }
+    });
+  }
+  function onBmDragCancel() { endBmDrag(); }
+  function onBmDragKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endBmDrag(); }
   }
   function renderBookmarkButton() {
     var btn = $('bm-toggle');
@@ -661,15 +898,20 @@
     btn.setAttribute('aria-label', btn.title);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  // 戻り値: 変えられたら true
   function changeBookmark(body) {
     return api('/api/bookmarks', { method: 'POST', body: body })
       .then(function (list) {
         state.bookmarks = list || [];
         if (state.page === 'bookmarks') renderPage();
         renderBookmarkButton();
+        return true;
       })
       .catch(function (e) {
         if (e.message !== 'login') toast(e.message === 'tooManyBookmarks' ? t('bm.full') : t('error.write'));
+        // フォルダが別の機器で消されていたなど: 今の保存を読み直す
+        if (e.message === 'bookmarkFolder') loadBookmarks();
+        return false;
       });
   }
   $('bm-toggle').addEventListener('click', function () {
@@ -678,9 +920,11 @@
     if (isBookmarked()) changeBookmark({ remove: { lib: f.lib, path: f.path } });
     else changeBookmark({ add: { lib: f.lib, libName: f.libName, path: f.path, crumbs: f.crumbs } });
   });
+  // ブックマークとフォルダを一緒に読む（フォルダの API がブックマークの一覧も返す）
   function loadBookmarks() {
-    api('/api/bookmarks').then(function (list) {
-      state.bookmarks = list || [];
+    api('/api/bookmark-folders').then(function (r) {
+      state.bmFolders = (r && r.folders) || [];
+      state.bookmarks = (r && r.bookmarks) || [];
       if (state.page === 'bookmarks') renderPage();
       renderBookmarkButton();
     }).catch(function () {});
@@ -791,6 +1035,56 @@
     toastTimer = setTimeout(function () { tEl.hidden = true; }, 5000);
   }
 
+  // ─── iPhone などの音量（T249）───────────────────────────
+  // iOS はページから <video> の音量を変えられない（volume がいつも 1）。音を Web Audio に通して、
+  // ページの側で音量（GainNode）を下げる。AudioContext は利用者の操作の中で作らないと鳴らないので、
+  // 最初に画面を触ったときに作っておき、動画を始めるときに動いていればそれに通す（動いていなければ今までどおり本体の音量）
+  var pageVolumeLocked = (function () {
+    try {
+      var probe = document.createElement('video');
+      probe.volume = 0.5;
+      return Math.abs(probe.volume - 0.5) > 0.01;
+    } catch (e) {
+      return false;
+    }
+  })();
+  var AudioCtx = window.AudioContext || window.webkitAudioContext || null;
+  var audioCtx = null;
+  function unlockAudio() {
+    if (!pageVolumeLocked || !AudioCtx) return;
+    try {
+      if (!audioCtx) {
+        // 消音スイッチがオンでも動画の音を鳴らす（Web Audio は既定では消音スイッチに従う。Safari 17 から）
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch (e) { /* 古い Safari は無い */ }
+        }
+        audioCtx = new AudioCtx();
+      }
+      if (audioCtx.state !== 'running') {
+        var p = audioCtx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {
+      audioCtx = null; // 作れなければ本体の音量のまま
+    }
+  }
+  if (pageVolumeLocked && AudioCtx) {
+    ['touchend', 'click', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+    });
+    // 裏に回ると iOS は止めるので、戻ったときに動かし直す
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && audioCtx && audioCtx.state !== 'running') {
+        var p = audioCtx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    });
+  }
+  // 動いている AudioContext（Web Audio で音量を変えられるとき）。無ければ null
+  function runningAudioCtx() {
+    return audioCtx && audioCtx.state === 'running' ? audioCtx : null;
+  }
+
   function openItem(index) {
     var item = state.items[index];
     if (!item) return;
@@ -864,7 +1158,7 @@
     return it.media_type === 'video' || it.media_type === 'web_bookmark';
   }
   function openVideo(item) {
-    openVideoList([item], 0);
+    openVideoResume([item], 0);
   }
   function openVideoAt(index) {
     var list = [];
@@ -875,7 +1169,36 @@
         list.push(it);
       }
     });
-    openVideoList(list, pos);
+    openVideoResume(list, pos);
+  }
+
+  // 動画の続き（T249）。見始め（10 秒まで）と見終わり（残り 15 秒）は覚えない（尋ねずに最初から）
+  var RESUME_MIN_SEC = 10;
+  var RESUME_END_SEC = 15;
+  // 覚えていた位置から再生を始める秒（続きから再生しないなら 0）
+  function resumePoint(progress, item) {
+    if (!progress) return 0;
+    var at = Number(progress.position) || 0;
+    var d = (Number(item.duration_ms) || 0) / 1000 || Number(progress.duration) || 0;
+    if (at < RESUME_MIN_SEC) return 0;
+    if (d && at > d - RESUME_END_SEC) return 0;
+    return at;
+  }
+  function videoDurationSec(item, progress) {
+    return (Number(item.duration_ms) || 0) / 1000 || (progress && Number(progress.duration)) || 0;
+  }
+  // 続きの記録があれば、開く前に「続きから / 最初から」を選ばせる（書庫と同じ）
+  function openVideoResume(list, pos) {
+    if (!list.length) return;
+    var it = list[pos];
+    api('/api/video-progress/' + encodeURIComponent(it.media_id)).then(function (r) {
+      var at = resumePoint(r.progress, it);
+      if (!at) { openVideoList(list, pos, 0); return; }
+      chooseStart(it, [
+        { label: t('player.resumeFrom', { time: fmtTime(at), total: fmtTime(videoDurationSec(it, r.progress)) }), primary: true, run: function () { openVideoList(list, pos, at); } },
+        { label: t('reader.fromStart'), run: function () { openVideoList(list, pos, 0); } },
+      ]);
+    }).catch(function () { openVideoList(list, pos, 0); });
   }
   function fmtTime(sec) {
     var s = Math.max(0, Math.floor(sec || 0));
@@ -886,7 +1209,8 @@
   // リピート: なし（最後の動画まで続けて再生して止まる）→ 全体（最後の次は最初へ）→ 1 つ（同じ動画をくり返す）
   var REPEATS = ['off', 'all', 'one'];
 
-  function openVideoList(list, pos) {
+  // startAt: 最初の動画を始める秒（開く前に「続きから」を選んだとき）。前へ・次へで移った動画は、覚えていれば続きから再生する
+  function openVideoList(list, pos, startAt) {
     if (!list.length) return;
     showOverlay(list[pos], 'video');
     var player = el('div', 'player');
@@ -897,7 +1221,32 @@
     player.appendChild(screen);
     player.appendChild(hint);
     player.appendChild(bar);
+    // 真ん中の幅の広い閉じるボタン（書庫・画像と同じ。T249）。画面を押すと出し、ほかのところを押すと隠す。
+    // 全画面のときにも出るよう、全画面にする要素（player）の中に置く
+    var closeBig = el('button', 'reader-close');
+    closeBig.type = 'button';
+    var closeHead = el('span', 'reader-close__head');
+    closeHead.appendChild(svgIcon(ICON.close, 20));
+    closeHead.appendChild(el('span', null, t('viewer.close')));
+    closeBig.appendChild(closeHead);
+    var closeName = el('span', 'reader-close__name', '');
+    closeBig.appendChild(closeName);
+    var closeWhere = el('span', 'reader-close__where', '');
+    closeBig.appendChild(closeWhere);
+    closeBig.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeOverlay();
+    });
+    player.appendChild(closeBig);
     stage.appendChild(player);
+    var firstLoad = true;
+    var lastSaveAt = 0;
+    var vItem = null; // v で再生している動画（続きの記録に使う）
+    var closeShown = false; // 真ん中の閉じるボタンを出しているか
+    function setCloseShown(on) {
+      closeShown = on;
+      overlay.classList.toggle('overlay--close-on', on);
+    }
 
     var v = null; // 再生中の <video>（再生できないものを開いているときは null）
     var gen = 0; // 開き直したら古い応答を捨てる
@@ -908,6 +1257,17 @@
     var wheelTarget = null; // ホイールで送った先（シークが済むまで currentTime が古いので、ここに足していく）
     var wheelTimer = null;
     var volLocked = null; // iPhone などは音量をページから変えられない（変えても 1 のまま）
+    var audioSrc = null; // Web Audio に通しているときの音の入口（MediaElementSource）と音量（GainNode）。T249
+    var gain = null;
+    // ページから音量を変えられるか（<video> の volume が効く・Web Audio に通している）
+    function canSetVolume() {
+      return !volLocked || !!gain;
+    }
+    // 今の音量（0〜1。ミュートは含めない）
+    function currentVolume() {
+      if (!v) return 0;
+      return gain ? volume : v.volume;
+    }
     var repeat = REPEATS.indexOf(store('repeat')) >= 0 ? store('repeat') : 'off';
     var savedVol = store('volume');
     var volume = savedVol !== null && isFinite(Number(savedVol)) ? Math.min(1, Math.max(0, Number(savedVol))) : 1;
@@ -974,23 +1334,45 @@
       pos = (pos + d + list.length) % list.length;
       load();
     }
+    // 再生位置を覚える（T249）。見始め・見終わりの位置なら記録を消す（次は尋ねずに最初から）
+    function saveVideoProgress(me, it) {
+      if (!me) return;
+      lastSaveAt = Date.now();
+      var d = isFinite(me.duration) && me.duration > 0 ? me.duration : (Number(it.duration_ms) || 0) / 1000;
+      var p = me.ended ? d : me.currentTime;
+      var keep = p >= RESUME_MIN_SEC && !(d && p > d - RESUME_END_SEC);
+      api('/api/video-progress/' + encodeURIComponent(it.media_id), {
+        method: 'PUT',
+        body: { position: keep ? Math.round(p * 10) / 10 : 0, duration: Math.round((d || 0) * 10) / 10 },
+      }).catch(function () { /* 覚えられなくても再生は続ける */ });
+    }
     function stopVideo() {
       if (!v) return;
+      // load() は current.item を次の動画に変えてから呼ぶので、再生していた動画（vItem）で覚える
+      if (vItem) saveVideoProgress(v, vItem);
+      vItem = null;
       v.pause();
       v.removeAttribute('src');
       v.load();
       v = null;
+      // Web Audio の経路を外す（<video> ごとに 1 つ作るので、次の動画は新しく作る）
+      try { if (audioSrc) audioSrc.disconnect(); } catch (e) { /* 外せなくても次へ進む */ }
+      try { if (gain) gain.disconnect(); } catch (e) { /* 同上 */ }
+      audioSrc = null;
+      gain = null;
     }
     // 再生できるものだけシーク・再生・音量・全画面を出す（前へ・次へ・リピートはいつも出す）
     function setReady(ready) {
       [seek, playB, time, volB, volR, fsB].forEach(function (e) { e.hidden = !ready; });
-      if (ready && volLocked) volR.hidden = true;
+      if (ready && !canSetVolume()) volR.hidden = true;
       player.classList.toggle('player--ready', ready);
     }
     function load() {
       var it = list[pos];
       current.item = it;
       $('ov-title').textContent = stem(it.filename);
+      closeName.textContent = it.filename;
+      closeWhere.textContent = '';
       if (!info.hidden) renderInfo(it);
       stopVideo();
       clearTimeout(timer);
@@ -1000,18 +1382,37 @@
       prevB.disabled = !canGo(-1);
       nextB.disabled = !canGo(1);
       showChrome();
-      check(it, token);
+      // 閉じるボタンに添える場所（ソース › フォルダ…）
+      api('/api/item/' + encodeURIComponent(it.media_id)).then(function (r) {
+        var l = r.location;
+        if (!l || token !== gen || !current) return;
+        closeWhere.textContent = [l.libName].concat(l.folders || []).join(' › ');
+      }).catch(function () { /* 場所が出なくても閉じられる */ });
+      // どこから始めるか: 最初の動画は開く前に選んだ位置。前へ・次へで移った動画は、覚えていれば続きから（知らせに「最初から」を出す）
+      var resume;
+      if (firstLoad) {
+        firstLoad = false;
+        resume = Promise.resolve({ at: Number(startAt) || 0, auto: false });
+      } else {
+        resume = api('/api/video-progress/' + encodeURIComponent(it.media_id))
+          .then(function (r) { return { at: resumePoint(r.progress, it), auto: true }; })
+          .catch(function () { return { at: 0, auto: false }; });
+      }
+      resume.then(function (res) {
+        if (token !== gen || !current) return;
+        check(it, token, res);
+      });
     }
-    function check(it, token) {
+    function check(it, token, res) {
       api('/api/video/' + encodeURIComponent(it.media_id)).then(function (r) {
         if (token !== gen || !current) return;
         screen.innerHTML = '';
         if (r.status === 'ready') {
-          start(it, r.src);
+          start(it, r.src, res);
         } else if (r.status === 'preparing') {
           screen.appendChild(el('div', 'spinner'));
           screen.appendChild(el('p', 'msg', t('video.preparing')));
-          timer = setTimeout(function () { check(it, token); }, 2500);
+          timer = setTimeout(function () { check(it, token, res); }, 2500);
         } else if (r.status === 'external') {
           var a = el('a', 'btn btn--primary', t('video.external'));
           a.href = r.url;
@@ -1027,9 +1428,11 @@
         if (token === gen && current) screen.appendChild(el('p', 'msg', t('list.error')));
       });
     }
-    function start(it, src) {
+    function start(it, src, res) {
       var me = el('video', 'video');
       v = me;
+      vItem = it;
+      lastSaveAt = Date.now();
       me.playsInline = true;
       me.preload = 'metadata';
       me.poster = '/thumb/' + encodeURIComponent(it.media_id) + '?size=l';
@@ -1038,6 +1441,22 @@
         volLocked = Math.abs(me.volume - 0.5) > 0.01;
       }
       me.volume = volume;
+      // ページから音量を変えられない機器（iPhone など）は、音を Web Audio に通して音量を下げる（T249）。
+      // AudioContext が動いていない（まだ画面を触っていない・作れない）ときは通さない
+      // （止まった AudioContext に通すと音が出なくなるため。本体の音量のまま鳴らす）
+      var ctx = volLocked ? runningAudioCtx() : null;
+      if (ctx) {
+        try {
+          audioSrc = ctx.createMediaElementSource(me);
+          gain = ctx.createGain();
+          gain.gain.value = volume;
+          audioSrc.connect(gain);
+          gain.connect(ctx.destination);
+        } catch (e) {
+          audioSrc = null;
+          gain = null;
+        }
+      }
       me.loop = repeat === 'one';
       var viewed = false;
       me.addEventListener('play', function () {
@@ -1045,17 +1464,44 @@
         renderPlay();
         poke();
       });
-      me.addEventListener('pause', function () { renderPlay(); showChrome(); });
-      me.addEventListener('timeupdate', renderTime);
+      me.addEventListener('pause', function () {
+        renderPlay();
+        showChrome();
+        if (me === v && !me.ended) saveVideoProgress(me, it); // 止めたところを覚える（閉じたときは stopVideo が覚える）
+      });
+      me.addEventListener('timeupdate', function () {
+        renderTime();
+        // 再生中は 5 秒ごとに覚える（タブを閉じた・電池が切れたときも、だいたいの位置が残るように）
+        if (me === v && !me.paused && Date.now() - lastSaveAt > 5000) saveVideoProgress(me, it);
+      });
       me.addEventListener('loadedmetadata', renderTime);
       me.addEventListener('durationchange', renderTime);
       me.addEventListener('volumechange', renderVolume);
       me.addEventListener('ended', function () {
         if (me !== v) return;
+        saveVideoProgress(me, it); // 見終わったので記録を消す（次に開いたときは最初から）
         // リピートなし・全体のリピートは次の動画へ（なしなら最後の動画で止まる）
         if (canGo(1)) go(1);
         else { renderPlay(); showChrome(); }
       });
+      // 続きから: 長さが分かってから位置を移す（iPhone は読み込む前の currentTime を受け付けない）
+      var at = res && res.at > 0 ? res.at : 0;
+      if (at) {
+        var seekOnce = function () {
+          me.removeEventListener('loadedmetadata', seekOnce);
+          if (me !== v) return;
+          try { me.currentTime = at; } catch (err) { /* 移せなければ最初から */ }
+          renderTime();
+        };
+        me.addEventListener('loadedmetadata', seekOnce);
+        if (res.auto) {
+          toast(t('player.resumed', { time: fmtTime(at) }), t('reader.fromStart'), function () {
+            if (me !== v) return;
+            me.currentTime = 0;
+            renderTime();
+          });
+        }
+      }
       me.src = src;
       screen.appendChild(me);
       setReady(true);
@@ -1095,23 +1541,29 @@
     seek.addEventListener('click', function (e) { e.stopPropagation(); });
 
     function setVolume(x) {
-      if (!v || volLocked) return;
+      if (!v || !canSetVolume()) return;
       volume = Math.min(1, Math.max(0, x));
-      v.volume = volume;
+      if (gain) {
+        gain.gain.value = volume; // Web Audio に通しているときは GainNode で下げる（iPhone など。T249）
+      } else {
+        v.volume = volume;
+      }
       if (volume > 0 && v.muted) v.muted = false;
       store('volume', String(Math.round(volume * 100) / 100));
+      renderVolume(); // GainNode を変えても volumechange は来ないので、ここで描き直す
     }
     function toggleMute() {
       if (!v) return;
       v.muted = !v.muted;
-      showHint(v.muted ? t('player.muted') : t('player.volumeAt', { n: Math.round(v.volume * 100) }));
+      showHint(v.muted ? t('player.muted') : t('player.volumeAt', { n: Math.round(currentVolume() * 100) }));
     }
     function renderVolume() {
       if (!v) return;
-      var silent = v.muted || v.volume === 0;
+      var vol = currentVolume();
+      var silent = v.muted || vol === 0;
       setIconOf(volB, silent ? ICON.mute : ICON.volume);
       setLabel(volB, t(v.muted ? 'player.unmute' : 'player.mute'));
-      volR.value = String(Math.round((v.muted ? 0 : v.volume) * 100));
+      volR.value = String(Math.round((v.muted ? 0 : vol) * 100));
     }
     volR.addEventListener('input', function () {
       setVolume(Number(volR.value) / 100);
@@ -1170,7 +1622,10 @@
       showChrome();
       if (v && !v.paused && !v.ended) {
         hideTimer = setTimeout(function () {
-          if (v && !v.paused && info.hidden && !seeking) overlay.classList.add('overlay--chrome-off');
+          if (v && !v.paused && info.hidden && !seeking) {
+            overlay.classList.add('overlay--chrome-off');
+            setCloseShown(false); // 操作部と一緒に隠す（マウスを動かしただけでは出し直さない）
+          }
         }, 3000);
       }
     }
@@ -1194,8 +1649,8 @@
       wheelTimer = setTimeout(function () { wheelTarget = null; }, 400);
     }
     function volumeBy(dx) {
-      if (!v || volLocked) return;
-      setVolume((v.muted ? 0 : v.volume) + dx);
+      if (!v || !canSetVolume()) return;
+      setVolume((v.muted ? 0 : currentVolume()) + dx);
       showHint(t('player.volumeAt', { n: Math.round(volume * 100) }));
     }
 
@@ -1219,7 +1674,7 @@
       drag = {
         x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, mode: null, to: null,
         time: v ? (wheelTarget !== null ? wheelTarget : v.currentTime) : 0,
-        vol: v ? (v.muted ? 0 : v.volume) : 0,
+        vol: v ? (v.muted ? 0 : currentVolume()) : 0,
       };
       if (e.pointerType !== 'mouse') {
         try { screen.setPointerCapture(e.pointerId); } catch (err) { /* 捕まえられなくても動く */ }
@@ -1232,7 +1687,7 @@
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.mode) {
         if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-        drag.mode = Math.abs(dx) > Math.abs(dy) ? 'seek' : (volLocked ? 'none' : 'vol');
+        drag.mode = Math.abs(dx) > Math.abs(dy) ? 'seek' : (canSetVolume() ? 'vol' : 'none');
         showChrome();
       }
       if (drag.mode === 'seek') {
@@ -1266,12 +1721,20 @@
       }
       if (g.mode) { poke(); return; }
       if (Date.now() - g.t > 500) return;
+      // 押すと真ん中の閉じるボタンを出し、もう一度押すと（閉じるボタンのほかならどこでも）隠す（書庫・画像と同じ。T249）
       if (g.type === 'mouse') {
-        togglePlay();
+        togglePlay(); // マウスは今までどおり再生 / 一時停止も
+        setCloseShown(!closeShown);
+        poke();
         return;
       }
-      if (overlay.classList.contains('overlay--chrome-off')) poke();
-      else if (v && !v.paused) overlay.classList.add('overlay--chrome-off');
+      if (closeShown) {
+        setCloseShown(false);
+        if (v && !v.paused) overlay.classList.add('overlay--chrome-off');
+      } else {
+        setCloseShown(true);
+        poke();
+      }
     });
     screen.addEventListener('pointercancel', function () {
       if (drag && drag.mode === 'seek') { seeking = false; hint.hidden = true; renderTime(); }
@@ -1296,6 +1759,11 @@
       else if (e.key === 'm') toggleMute();
     }
     document.addEventListener('keydown', onKey);
+    // タブを切り替えた・閉じたときにも位置を覚える（スマホはそのまま裏で終わることがある）
+    function onHidden() {
+      if (document.visibilityState === 'hidden' && v && vItem) saveVideoProgress(v, vItem);
+    }
+    document.addEventListener('visibilitychange', onHidden);
 
     current.cleanup = function () {
       gen++;
@@ -1304,7 +1772,9 @@
       clearTimeout(hintTimer);
       clearTimeout(wheelTimer);
       stopVideo();
+      setCloseShown(false);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onHidden);
       document.removeEventListener('fullscreenchange', renderFullscreen);
       document.removeEventListener('webkitfullscreenchange', renderFullscreen);
       if (fullscreenElement() === player) exitFullscreen();
@@ -1643,6 +2113,12 @@
       },
       onTap: function (x) {
         if (!strip.hidden) { closeStrip(); return; } // 帯を開いているときは、ページを押すと帯を閉じる
+        // 操作部（真ん中の閉じるボタン・上下の帯）を出しているときは、どこを押しても隠すだけにする
+        // （以前は真ん中をもう一度押さないと消えず、端を押すとページがめくれた。T249）
+        if (!overlay.classList.contains('overlay--chrome-off')) {
+          overlay.classList.add('overlay--chrome-off');
+          return;
+        }
         var w = stage.clientWidth;
         if (x < w * 0.3) { if (rtl) next(); else prev(); }
         else if (x > w * 0.7) { if (rtl) prev(); else next(); }

@@ -330,7 +330,9 @@ fn router(shared: AppState) -> Router {
         .route("/api/video/{id}", get(api_video))
         .route("/api/archive/{id}/pages", get(api_pages))
         .route("/api/progress/{id}", get(api_progress_get).put(api_progress))
+        .route("/api/video-progress/{id}", get(api_video_progress_get).put(api_video_progress))
         .route("/api/bookmarks", get(api_bookmarks).post(api_bookmark_change))
+        .route("/api/bookmark-folders", get(api_bookmark_folders).post(api_bookmark_folder_change))
         .route("/api/history", get(api_history))
         .route("/api/history/clear", post(api_history_clear))
         .route("/api/history/remove", post(api_history_remove))
@@ -1182,6 +1184,58 @@ async fn api_progress(State(s): State<AppState>, UrlPath(id): UrlPath<String>, J
     }
 }
 
+// ─── 動画の続き（T249。ユーザーから）──────────────────────────
+// 動画ごとに最後に見ていた位置（秒）を覚える。書庫の続き（progress:<id>）と同じく、機器をまたいで共有する
+// （Extension の保存 app.storage の videoprogress:<id>）。見始め・見終わりの位置は画面が消すように送る
+
+fn video_progress_key(id: &str) -> String {
+    format!("videoprogress:{id}")
+}
+
+#[derive(Deserialize)]
+struct VideoProgressBody {
+    /// 再生位置（秒）。0 以下なら記録を消す
+    position: f64,
+    /// 動画の長さ（秒。分からなければ 0）
+    duration: f64,
+}
+
+/// 動画の続きの記録だけを返す（`{ progress: { position, duration, at } | null }`）。開く前に「続きから / 最初から」を尋ねるのに使う
+async fn api_video_progress_get(State(s): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    if s.visible(&id).await.is_none() {
+        return error(StatusCode::NOT_FOUND, "notFound");
+    }
+    let progress = s
+        .core
+        .call("app.storage.get", json!({ "key": video_progress_key(&id) }))
+        .await
+        .ok()
+        .and_then(|v| v.as_str().and_then(|t| serde_json::from_str::<Value>(t).ok()))
+        .unwrap_or(Value::Null);
+    Json(json!({ "progress": progress })).into_response()
+}
+
+async fn api_video_progress(State(s): State<AppState>, UrlPath(id): UrlPath<String>, Json(b): Json<VideoProgressBody>) -> Response {
+    if s.visible(&id).await.is_none() {
+        return error(StatusCode::NOT_FOUND, "notFound");
+    }
+    // 数でない値（NaN・無限）は保存しない（読み戻したときに JSON にならないため）
+    if !b.position.is_finite() || !b.duration.is_finite() {
+        return error(StatusCode::BAD_REQUEST, "position");
+    }
+    let key = video_progress_key(&id);
+    let result = if b.position <= 0.0 {
+        s.core.call("app.storage.remove", json!({ "key": key })).await
+    } else {
+        let value = json!({ "position": b.position, "duration": b.duration.max(0.0), "at": auth::now_ms() }).to_string();
+        s.core.call("app.storage.set", json!({ "key": key, "value": value })).await
+    };
+    match result {
+        Ok(_) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => core_error(e),
+    }
+}
+
 
 // ─── フォルダのブックマーク ─────────────────────────────────
 // サイドバーの「ブックマーク」に並ぶ、フォルダへの近道（T184。ユーザーから）。機器をまたいで同じものが出るよう、
@@ -1213,6 +1267,9 @@ pub struct Bookmark {
     pub crumbs: Vec<Crumb>,
     #[serde(default)]
     pub added_at: u64,
+    /// 入っているブックマークのフォルダの ID（無ければいちばん上。T249）。以前の保存には無い
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 impl Bookmark {
@@ -1260,6 +1317,9 @@ async fn api_bookmarks(State(s): State<AppState>) -> Response {
 struct BookmarkBody {
     add: Option<Bookmark>,
     remove: Option<BookmarkPlace>,
+    /// ブックマークをフォルダへ移す（folder が null ならいちばん上へ。T249）
+    #[serde(rename = "move")]
+    move_to: Option<BookmarkMove>,
 }
 
 #[derive(Deserialize)]
@@ -1268,14 +1328,21 @@ struct BookmarkPlace {
     path: String,
 }
 
-/// ブックマークを足す（同じ場所が既にあれば何もしない）/ 外す。戻り値は今の一覧
+#[derive(Deserialize)]
+struct BookmarkMove {
+    lib: String,
+    path: String,
+    folder: Option<String>,
+}
+
+/// ブックマークを足す（同じ場所が既にあれば何もしない）/ 外す / フォルダへ移す。戻り値は今の一覧
 async fn api_bookmark_change(State(s): State<AppState>, Json(b): Json<BookmarkBody>) -> Response {
     let mut list = match load_bookmarks(&s).await {
         Ok(l) => l,
         Err(e) => return core_error(e),
     };
-    match (b.add, b.remove) {
-        (Some(mut add), None) => {
+    match (b.add, b.remove, b.move_to) {
+        (Some(mut add), None, None) => {
             if !add.valid() || !s.library_allowed(&add.lib) {
                 return error(StatusCode::BAD_REQUEST, "bookmark");
             }
@@ -1284,16 +1351,162 @@ async fn api_bookmark_change(State(s): State<AppState>, Json(b): Json<BookmarkBo
                     return error(StatusCode::BAD_REQUEST, "tooManyBookmarks");
                 }
                 add.added_at = auth::now_ms();
+                add.folder = None; // 足したときはいちばん上（フォルダへはあとで移す）
                 list.push(add);
             }
         }
-        (None, Some(rm)) => list.retain(|x| !x.same_place(&rm.lib, &rm.path)),
+        (None, Some(rm), None) => list.retain(|x| !x.same_place(&rm.lib, &rm.path)),
+        (None, None, Some(mv)) => {
+            if let Some(id) = &mv.folder {
+                let folders = match load_bookmark_folders(&s).await {
+                    Ok(f) => f,
+                    Err(e) => return core_error(e),
+                };
+                if !folders.iter().any(|f| &f.id == id) {
+                    return error(StatusCode::BAD_REQUEST, "bookmarkFolder");
+                }
+            }
+            let Some(target) = list.iter_mut().find(|x| x.same_place(&mv.lib, &mv.path)) else {
+                return error(StatusCode::NOT_FOUND, "notFound");
+            };
+            target.folder = mv.folder;
+        }
         _ => return error(StatusCode::BAD_REQUEST, "bookmark"),
     }
     if let Err(e) = save_bookmarks(&s, &list).await {
         return core_error(e);
     }
     Json(visible_bookmarks(&s, list)).into_response()
+}
+
+// ─── ブックマークのフォルダ（T249。ユーザーから）─────────────────
+// ブックマークをまとめるフォルダ（1 段だけ。フォルダの中にフォルダは作らない）。機器をまたいで同じものが出るよう、
+// ブックマークと同じく Extension の保存（app.storage の bookmark_folders）に置く。並びは作った順
+
+const BOOKMARK_FOLDERS_KEY: &str = "bookmark_folders";
+/// フォルダの数の上限
+const MAX_BOOKMARK_FOLDERS: usize = 50;
+/// フォルダの名前の長さの上限（文字）
+const MAX_FOLDER_NAME: usize = 64;
+
+#[derive(Debug, Clone, serde::Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarkFolder {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub created_at: u64,
+}
+
+async fn load_bookmark_folders(s: &Shared) -> Result<Vec<BookmarkFolder>, CoreError> {
+    let raw = s.core.call("app.storage.get", json!({ "key": BOOKMARK_FOLDERS_KEY })).await?;
+    Ok(raw.as_str().and_then(|t| serde_json::from_str::<Vec<BookmarkFolder>>(t).ok()).unwrap_or_default())
+}
+
+async fn save_bookmark_folders(s: &Shared, list: &[BookmarkFolder]) -> Result<(), CoreError> {
+    let value = serde_json::to_string(list).unwrap_or_else(|_| "[]".into());
+    s.core.call("app.storage.set", json!({ "key": BOOKMARK_FOLDERS_KEY, "value": value })).await?;
+    Ok(())
+}
+
+/// フォルダの名前を整える（前後の空白を除く・中の改行やタブは空白に）。空・長すぎるなら None
+fn folder_name(raw: &str) -> Option<String> {
+    let name: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let name = name.trim().to_string();
+    if name.is_empty() || name.chars().count() > MAX_FOLDER_NAME {
+        return None;
+    }
+    Some(name)
+}
+
+/// フォルダの一覧と、ブックマークの一覧（どちらも今のもの）
+async fn bookmark_folders_response(s: &Shared, folders: Vec<BookmarkFolder>, created: Option<String>) -> Response {
+    match load_bookmarks(s).await {
+        Ok(list) => Json(json!({ "folders": folders, "bookmarks": visible_bookmarks(s, list), "created": created })).into_response(),
+        Err(e) => core_error(e),
+    }
+}
+
+async fn api_bookmark_folders(State(s): State<AppState>) -> Response {
+    match load_bookmark_folders(&s).await {
+        Ok(folders) => bookmark_folders_response(&s, folders, None).await,
+        Err(e) => core_error(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct FolderBody {
+    create: Option<FolderCreate>,
+    rename: Option<FolderRename>,
+    remove: Option<FolderId>,
+}
+
+#[derive(Deserialize)]
+struct FolderCreate {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct FolderRename {
+    id: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct FolderId {
+    id: String,
+}
+
+/// フォルダを作る / 名前を変える / 消す（中のブックマークはいちばん上へ出す。ブックマークは消さない）。
+/// 戻り値は `{ folders, bookmarks, created }`（created は作ったフォルダの ID）
+async fn api_bookmark_folder_change(State(s): State<AppState>, Json(b): Json<FolderBody>) -> Response {
+    let mut folders = match load_bookmark_folders(&s).await {
+        Ok(f) => f,
+        Err(e) => return core_error(e),
+    };
+    let mut created = None;
+    match (b.create, b.rename, b.remove) {
+        (Some(c), None, None) => {
+            let Some(name) = folder_name(&c.name) else { return error(StatusCode::BAD_REQUEST, "folderName") };
+            if folders.len() >= MAX_BOOKMARK_FOLDERS {
+                return error(StatusCode::BAD_REQUEST, "tooManyFolders");
+            }
+            let id = auth::random_hex(6);
+            folders.push(BookmarkFolder { id: id.clone(), name, created_at: auth::now_ms() });
+            created = Some(id);
+        }
+        (None, Some(r), None) => {
+            let Some(name) = folder_name(&r.name) else { return error(StatusCode::BAD_REQUEST, "folderName") };
+            let Some(f) = folders.iter_mut().find(|f| f.id == r.id) else { return error(StatusCode::NOT_FOUND, "notFound") };
+            f.name = name;
+        }
+        (None, None, Some(rm)) => {
+            if !folders.iter().any(|f| f.id == rm.id) {
+                return error(StatusCode::NOT_FOUND, "notFound");
+            }
+            // 先に中のブックマークを外へ出してからフォルダを消す（途中で止まっても、行き先の無いブックマークを残さない）
+            let mut list = match load_bookmarks(&s).await {
+                Ok(l) => l,
+                Err(e) => return core_error(e),
+            };
+            let mut moved = false;
+            for bm in list.iter_mut().filter(|x| x.folder.as_deref() == Some(rm.id.as_str())) {
+                bm.folder = None;
+                moved = true;
+            }
+            if moved {
+                if let Err(e) = save_bookmarks(&s, &list).await {
+                    return core_error(e);
+                }
+            }
+            folders.retain(|f| f.id != rm.id);
+        }
+        _ => return error(StatusCode::BAD_REQUEST, "bookmarkFolder"),
+    }
+    if let Err(e) = save_bookmark_folders(&s, &folders).await {
+        return core_error(e);
+    }
+    bookmark_folders_response(&s, folders, created).await
 }
 
 // ─── 履歴 ───────────────────────────────────────────────────
@@ -1561,7 +1774,7 @@ mod tests {
 
     #[test]
     fn bookmark_validation() {
-        let ok = Bookmark { lib: "L".into(), lib_name: "src".into(), path: "a/b".into(), crumbs: vec![Crumb { name: "a".into(), path: "a".into() }], added_at: 0 };
+        let ok = Bookmark { lib: "L".into(), lib_name: "src".into(), path: "a/b".into(), crumbs: vec![Crumb { name: "a".into(), path: "a".into() }], added_at: 0, folder: None };
         assert!(ok.valid());
         assert!(ok.same_place("L", "a/b"));
         assert!(!ok.same_place("L", "a"));
@@ -1572,5 +1785,26 @@ mod tests {
         assert!(!deep.valid());
         let long = Bookmark { path: "x".repeat(1025), ..ok };
         assert!(!long.valid());
+    }
+
+    /// 以前の保存（フォルダの項目が無い）も読め、フォルダに入っていないものは書き出しにも項目を出さない（T249）
+    #[test]
+    fn bookmark_folder_field_is_optional() {
+        let old: Vec<Bookmark> = serde_json::from_str(r#"[{"lib":"L","libName":"src","path":"a","crumbs":[],"addedAt":1}]"#).unwrap();
+        assert_eq!(old[0].folder, None);
+        assert!(!serde_json::to_string(&old[0]).unwrap().contains("folder"));
+        let inside: Vec<Bookmark> = serde_json::from_str(r#"[{"lib":"L","libName":"src","path":"a","crumbs":[],"folder":"f1"}]"#).unwrap();
+        assert_eq!(inside[0].folder.as_deref(), Some("f1"));
+        assert!(serde_json::to_string(&inside[0]).unwrap().contains(r#""folder":"f1""#));
+    }
+
+    #[test]
+    fn folder_names_are_trimmed_and_limited() {
+        assert_eq!(folder_name("  漫画  ").as_deref(), Some("漫画"));
+        assert_eq!(folder_name("a\nb\tc").as_deref(), Some("a b c"));
+        assert_eq!(folder_name("   "), None);
+        assert_eq!(folder_name(""), None);
+        assert_eq!(folder_name(&"あ".repeat(64)).map(|s| s.chars().count()), Some(64));
+        assert_eq!(folder_name(&"あ".repeat(65)), None);
     }
 }
