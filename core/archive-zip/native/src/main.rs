@@ -14,6 +14,10 @@ use std::path::Path;
 
 mod lenient;
 
+/// パスワード付きの書庫のときに返すエラー（T256）。本体はこの語で「パスワード付き」と見分ける。
+/// 後ろに以前の文（Password required to decrypt file）を付けて、ログで何が起きたか分かるようにしておく
+pub(crate) const PASSWORD_REQUIRED: &str = "password_required: Password required to decrypt file";
+
 /// エントリの名前を文字にする（T245）。UTF-8 として読めればそのまま（UTF-8 の印のある名前・英数字だけの名前）、
 /// 読めなければ Shift_JIS（日本語の Windows で作った zip は印を付けずに Shift_JIS で書く）、それでも読めなければ CP437
 /// （zip の規格の既定）。以前は UTF-8 でなければ CP437 で読んでいて、日本語の名前が化けていた
@@ -269,9 +273,10 @@ fn handle_list_entries(params: &Value) -> Result<Value, String> {
     let listed = archive.listed()?;
 
     // パスワード付きのエントリは読めない（パスワードの入力は未対応）。読めないエントリを一覧に出すと、
+    // （エラーの文は password_required で始める。本体はこの語で「パスワード付き」と見分けて、エラーにせず一覧に理由を出す。T256）
     // 展開した子がどれもサムネイルを作れなくなるので、zip ごと断る（以前の版と同じ動きとエラー文）
     if listed.iter().any(|e| e.encrypted) {
-        return Err("unsupported Zip archive: Password required to decrypt file".to_string());
+        return Err(crate::PASSWORD_REQUIRED.to_string());
     }
     // フォルダと macOS のメタファイルは除く（コアの旧実装と同じ扱い）
     let candidates: Vec<&Listed> = listed
@@ -439,6 +444,8 @@ mod tests {
         patch_central_headers(&path, |header| header[8] |= 0x01);
         let err = list(&path).unwrap_err();
         assert!(err.contains("Password required"), "{err}");
+        // 本体が「パスワード付き」と見分ける語で始まる（T256）
+        assert!(err.starts_with("password_required"), "{err}");
     }
 
     /// 先頭が JPEG の印のバイト列（中身の判定用。画像として正しい必要はない）

@@ -167,7 +167,7 @@ fn apply_zip64_extra(entry: &mut Entry, extra: &[u8]) {
 /// エントリの本体（圧縮されたまま）を読む手前まで進め、その大きさだけ読めるリーダーを返す
 fn raw_reader<'a>(file: &'a mut File, entry: &Entry) -> Result<std::io::Take<&'a mut File>, String> {
     if entry.encrypted() {
-        return Err("unsupported Zip archive: Password required to decrypt file".to_string());
+        return Err(crate::PASSWORD_REQUIRED.to_string());
     }
     let local = read_at(file, entry.local_offset, 30)?;
     if u32_at(&local, 0) != LOCAL_SIG {
