@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <!-- viewport-fit=cover は付けない（T252。付けるとホーム画面のアプリでページがステータスバーの帯の下まで広がり、iOS が上端の部品をぼかす） -->
+  <!-- viewport-fit=cover は付けない（T252。上端のぼかしの原因ではなかったが、付けなくても困らないので外したまま。ぼかしは上端の帯で止める。T253） -->
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#111214" />
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="/static/app.css" />
 </head>
 <body class="login-body">
+  <!-- ホーム画面のアプリ（iOS）だけ出す、上端の不透明な帯（T253。iOS 26 の上端のぼかしを止める。app.css の .edge-strip） -->
+  <div class="edge-strip" aria-hidden="true"></div>
   <main class="login">
     <h1 class="login__title" data-i18n="login.title"></h1>
     <p class="login__hint" data-i18n="login.qrHint"></p>

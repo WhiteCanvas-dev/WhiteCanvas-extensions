@@ -263,3 +263,11 @@
     });
   };
 })();
+
+// ホーム画面に追加したアプリ（iOS）で開いているかを <html> の印にする（T253。上端の帯を出すため。CSS の
+// display-mode: standalone が効かない iOS もあるので、iOS だけが持つ navigator.standalone でも見る）
+(function () {
+  var standalone = window.navigator.standalone === true;
+  if (!standalone && window.matchMedia) standalone = window.matchMedia('(display-mode: standalone)').matches;
+  if (standalone) document.documentElement.classList.add('wc-standalone');
+})();

@@ -117,6 +117,26 @@ button { font: inherit; color: inherit; }
 .side__item--on { background: var(--elevated); font-weight: 600; }
 .side__item--on .side__icon { color: var(--accent); }
 .side-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.45); }
+/* 上端の不透明な帯（T253）。iOS 26 はホーム画面のアプリの上端（ステータスバーより約 40pt 下まで）をぼかすが、
+   上端に「固定・不透明・横幅いっぱい・高さ 10px より大きい」部品があると、ぼかしをやめてその色でステータスバーを塗る
+   （Apple の説明は無く、ほかの開発者の報告と iPad の実機で確かめた）。上のバーは半透明でぼかしを使い、
+   iPad ではサイドバーがあって横幅いっぱいでもないので、別に帯を置き、上のバーとサイドバーをその下から始める。
+   ホーム画面のアプリ（iOS）だけ（i18n.js が <html> に wc-standalone を付ける）。重ね表示（z-index 50）はこの上に出る */
+.edge-strip { display: none; }
+html.wc-standalone .edge-strip {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  z-index: 40;
+  background: var(--bg);
+  pointer-events: none;
+}
+html.wc-standalone body { padding-top: 12px; }
+html.wc-standalone .side { top: 12px; }
+html.wc-standalone .bar { top: 12px; }
 /* 広い画面: サイドバーを常に出し、中身をその右に */
 @media (min-width: 900px) {
   .main { margin-left: 232px; }
