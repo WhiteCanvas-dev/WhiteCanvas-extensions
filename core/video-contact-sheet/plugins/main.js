@@ -163,11 +163,6 @@ function buildFrames(mediaId, count, durationSec) {
   return frames;
 }
 
-// コンタクトシートを UI に送信する（ext_panels は使わず ContactSheet.vue で表示）
-function savePanel(mediaId, count, durationSec) {
-  app.ui.setContactSheet({ mediaId: mediaId, frames: buildFrames(mediaId, count, durationSec) });
-}
-
 // ── 選択変化 → コンタクトシート送信 ──────────────────────────
 
 var _lastContactMediaId = null;
@@ -270,6 +265,10 @@ app.hooks.register('video-contact-sheet:enqueue-batch', function(payload) {
 
 // コンタクトシート生成（常にキュー経由で呼ばれる）
 // 一時停止チェック + 進捗 emit + 再開時のフレームスキップに対応
+// manifest の workerHooks で作業用スレッドで動く（T266）。ffmpeg を何度も呼ぶ間、本体のスレッドの
+// selection-changed / media-focused が待たされて、右パネルのシートが出るまで 1 秒ほど遅れていたため。
+// 作業用スレッドは本体のスレッドと変数を共有しない（_lastContactMediaId はここでは分からない）ので、
+// 右パネルへ出し直すのは、作り終えた知らせ（contact-sheet:generated）を受けた本体のスレッド
 app.hooks.register('contact-sheet:generate', function(payload) {
   try {
     var mediaId = payload.mediaId;
@@ -291,16 +290,22 @@ app.hooks.register('contact-sheet:generate', function(payload) {
 
     // 次回表示時に ffprobe なしで即座に読めるよう duration を保存する
     app.thumb.writeFile(mediaId, 'cs_duration.txt', String(durationSec));
-    _durationCache[mediaId] = durationSec;
-    savePanel(mediaId, count, durationSec);
-    // 生成完了時、フォーカス中のメディアと一致していればバッジを即時反映する
-    if (mediaId === _lastContactMediaId) {
-      renderBadge(mediaId);
-    }
     return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e) };
   }
+});
+
+// 作り終えたら、いま見ているメディアのシートだけ右パネルへ出し直す（T266）。
+// 以前は作り終えるたびに送っていて、右パネルは送られたシートの持ち主が見ているメディアと違うと出さないので、
+// キューで別の動画が作り終わるたびに、見ているシートが右パネルから消えていた
+app.hooks.register('contact-sheet:generated', function(payload) {
+  var mediaId = payload.mediaId;
+  // 作り直しで長さの記録が変わることがあるので、覚えた長さは捨てて読み直す
+  delete _durationCache[mediaId];
+  if (mediaId !== _lastContactMediaId) return;
+  sendContactSheet(mediaId);
+  renderBadge(mediaId);
 });
 
 // 設定変更（表示位置・on/off）を即座に反映する
