@@ -4,7 +4,7 @@
   "description": "動画からシークバープレビュー用スプライトシートと VTT を生成する",
   "descriptionKey": "sprite.manifest.description",
   "author": "WhiteCanvas Dev",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "ffmpeg:exec", "thumb:write"],
@@ -17,7 +17,7 @@
       "type": "select",
       "label": "コマの細かさ",
       "labelKey": "sprite.settings.density.label",
-      "description": "シークバーのプレビューに使うコマの数。細かいがいちばん時間がかかり、ふつうはその半分、粗いは 4 分の 1 のコマ数で早く終わる。作り済みのスプライトには効かない（右クリックの「スプライトを再生成」で作り直す）",
+      "description": "シークバーのプレビューに使うコマの数。細かいがいちばん時間がかかり、ふつうはその半分、粗いは 4 分の 1 のコマ数で早く終わる。作成済みのスプライトには効かない（右クリックの「スプライトを再生成」で作り直す）",
       "descriptionKey": "sprite.settings.density.description",
       "options": [
         { "label": "細かい", "labelKey": "sprite.settings.density.options.high", "value": "high" },

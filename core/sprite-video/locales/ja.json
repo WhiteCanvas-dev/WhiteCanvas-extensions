@@ -11,7 +11,7 @@
   "sprite.extensionName": "シークプレビュー",
   "sprite.previewOverlay.label": "シークバープレビュー",
   "sprite.settings.density.label": "コマの細かさ",
-  "sprite.settings.density.description": "シークバーのプレビューに使うコマの数。細かいがいちばん時間がかかり、ふつうはその半分、粗いは 4 分の 1 のコマ数で早く終わります。作り済みのスプライトには効きません（右クリックの「スプライトを再生成」で作り直します）",
+  "sprite.settings.density.description": "シークバーのプレビューに使うコマの数。細かいがいちばん時間がかかり、ふつうはその半分、粗いは 4 分の 1 のコマ数で早く終わります。作成済みのスプライトには効きません（右クリックの「スプライトを再生成」で作り直します）",
   "sprite.settings.density.options.high": "細かい",
   "sprite.settings.density.options.medium": "ふつう",
   "sprite.settings.density.options.low": "粗い",
