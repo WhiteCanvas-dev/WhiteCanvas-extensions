@@ -10,7 +10,7 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
   - **Files**: folders and every file, as a list (size and modified time) or a grid
   - **Videos**: folders and videos as a video-site style grid of 16:9 thumbnails
   - **Bookshelf**: folders, archives and images on a bookshelf
-- Click "History" in the sidebar to see the files you opened in the browser, newest first (20 items, the same on your phone and your PC). Click one to go to its folder and open it. Remove one with the × on the right, or all of them with "Clear history"
+- Click "History" in the sidebar to see the files you opened in the browser, newest first (20 items, the same on your phone and your PC). Click one to go to its folder and open it. Remove one with the × on the right, or all of them with "Clear history". Use "All / Videos / Images / Archives" at the top to see one kind
 - Bookmark folders you visit often (☆ at the right of the breadcrumbs) and open them from the list that "Bookmarks" in the sidebar shows. The same bookmarks show on your phone and your PC
   - Group bookmarks into folders, and put folders inside folders (up to 5 levels). "New folder" creates one at the top level and ＋ on a folder creates one inside it. The pencil renames a folder and × deletes it (its folders and bookmarks move up one level)
   - Press and hold an item (or drag it with a mouse) to pick it up. Drop it on a folder to put it inside, or above / below another item to reorder (folders and bookmarks alike). Drop it on "move to the top level" at the bottom to take it out
@@ -19,16 +19,22 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
   - Previous / next video (among the videos in the current list) and repeat (off, all, one). With repeat off, playback continues to the end of the list and stops
   - Over the video, scroll left / right with a wheel or touchpad (swipe left / right on a phone) to seek, and up / down to change the volume. On a keyboard, ← / → seek, ↑ / ↓ change the volume and Space plays or pauses
   - On iPhones, swipe up / down to change the volume too (pages cannot change a video's volume there, so the sound goes through Web Audio to turn it down). Full screen on iPhone stretches the player over the whole screen, and swipes still seek and change the volume there (swiping down does not leave full screen). To hide the address bar, open it as a home screen app (see "Use it like an app on iPhone" below)
-  - Tap the video to show a wide close button in the middle (with the file name and where it is in the source). Tap anywhere else to hide it
+  - Tap the middle of the video to show the close button with the file name and where it is in the source at the top, a faint pause / play button in the middle, and the controls at the bottom (they hide after a while during playback). Tap again to hide them
+  - Double-tap the right or left side to skip 5 seconds forward or back (arrows and the seconds skipped show on that side; keep tapping to skip more; change the seconds in Settings)
+  - The button left of full screen starts picture in picture (the video keeps playing in a small window while you go back to the list; bring it back to return to the player). On iPhone it is not available in the Home Screen app (iOS refuses it); open the page in Safari to use it
   - For a video you stopped partway, choose "Continue (12:34 / 45:00)" or "From the start" before it opens (one position per video, shared across devices). Moving to the previous or next video continues where you left off
 - Opening an image lets you page through just the images in that folder, in the same viewer as archives (videos, archives and other files are left out, and the order follows the list's sort). If you looked at another image in that folder before, choose "Continue" or "From this image" before it opens (one position per folder, shared across devices). Large images sent at a smaller size show "View original"
 - Read archives like comics (swipe, tap the edges, right-to-left or left-to-right, two-page spreads, a page list, and resume where you left off)
   - For an archive you have read before, choose "Continue (22 / 195)" or "From the start" before it opens
   - Full screen is available (the button at the top right, or F on a keyboard; not in Safari on iPhone)
-  - The page opens on its own. Tap the middle to show the controls and a wide close button in the middle (with the file name and where it is in the source). While they show, tap anywhere to hide them
-  - "Pages" shows the pages in a row a little below the middle of the screen, over the current page, with the current page in the middle. Scroll sideways and click one to jump there
+  - The page opens on its own. Tap the middle to show the controls, a close button (with the file name and where it is in the source) and the page list (in a row just above the bottom bar). While they show, tap anywhere to hide them
+  - The page list puts the current page in the middle. Scroll sideways and click one to jump there. Moving the bottom bar moves the list without changing the page (and scrolling the list moves the bar); click a page to go there
+  - Drag a page sideways and it curls with your finger like paper. Let go after turning it far enough and the page turns; otherwise it falls back (with "Page turn animation" off in Settings, a swipe turns pages as before)
+  - While you read, the current position (25 / 63) shows at the bottom left (it hides while the controls show)
+  - Tap the bottom-left or bottom-right corner to jump 5 pages forward or back (follows the reading direction; change the number in Settings)
 - View images. Large images are sent as a smaller copy, and "View original" shows the original
 - Change ratings and tags (can be turned off)
+- "Settings" in the sidebar changes settings for this device (browser) only: how many seconds to skip in videos, how many pages the corners jump in comics, the page turn animation on / off, the tap area for turning pages, the start screen (including where you left off) and the thumbnail size in lists
 
 It never deletes, moves or renames files.
 

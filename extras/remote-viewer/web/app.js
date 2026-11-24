@@ -55,7 +55,6 @@
     // 1 ページずらす: 見開きの 2 ページと、1 ページ分ずれる矢印
     original: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5M10.5 8v5M8 10.5h5"/>',
     shift: '<rect x="2.5" y="3.5" width="8.5" height="12" rx="1"/><rect x="13" y="3.5" width="8.5" height="12" rx="1"/><path d="M6.5 20h11M14.5 17.5l3 2.5-3 2.5"/>',
-    pageStrip: '<rect x="2.5" y="7" width="5.5" height="9" rx="1"/><rect x="9.25" y="7" width="5.5" height="9" rx="1"/><rect x="16" y="7" width="5.5" height="9" rx="1"/><path d="M5 19.5h14"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
     pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
     prev: '<path d="M6 5v14" stroke-width="2"/><path d="M19 5.5v13L9 12z" fill="currentColor"/>',
@@ -66,6 +65,9 @@
     mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
     fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     fullscreenExit: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
+    // ピクチャーインピクチャー（T283）
+    pip: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   };
 
   function store(key, value) {
@@ -74,6 +76,42 @@
       localStorage.setItem('wcrv.' + key, value);
     } catch (e) { /* 保存できなくても動く */ }
     return null;
+  }
+
+  // この機器だけの設定（T283。設定の画面で変える。ブラウザの保存に持つ）
+  var VIDEO_SKIPS = [5, 10, 15, 30];
+  var READER_JUMPS = [3, 5, 10, 20];
+  function storedChoice(key, choices, fallback) {
+    var raw = store(key);
+    // 保存が無いときは既定（Number(null) は 0 なので、0 を選べる項目で取り違えないように）
+    if (raw === null) return fallback;
+    var v = Number(raw);
+    return choices.indexOf(v) >= 0 ? v : fallback;
+  }
+  // 動画: 画面の左右を押す・← → キーで戻す / 送る秒数
+  function videoSkipSec() { return storedChoice('videoSkip', VIDEO_SKIPS, 5); }
+  // 漫画・画像: 左下・右下の隅を押して送るページ数
+  function readerJumpPages() { return storedChoice('readerJump', READER_JUMPS, 5); }
+  // 漫画・画像: ページをめくるときの動き（1 = 入れる。既定は入れる。T283）
+  function readerAnim() { return storedChoice('readerAnim', [1, 0], 1) === 1; }
+  // 漫画・画像: 左右を押してめくる範囲（端からの割合 %。T283）
+  var READER_TAPS = [15, 20, 25, 30];
+  function readerTapZone() { return storedChoice('readerTap', READER_TAPS, 20) / 100; }
+  // 文字の選択肢（保存が無い・知らない値なら既定）
+  function storedText(key, choices, fallback) {
+    var v = store(key);
+    return choices.indexOf(v) >= 0 ? v : fallback;
+  }
+  // 開いたときの画面（T283）: files / video / manga（どれもソースの一覧から）/ last（最後に見ていた表示とフォルダ）
+  var START_SCREENS = ['files', 'video', 'manga', 'last'];
+  function startScreen() { return storedText('startScreen', START_SCREENS, 'files'); }
+  // 一覧のサムネイルの大きさ（T283）: s / m / l。<html> の data-thumbs で CSS が並べ方を変える
+  var THUMB_SIZES = ['s', 'm', 'l'];
+  function thumbSize() { return storedText('thumbSize', THUMB_SIZES, 'm'); }
+  function applyThumbSize() { document.documentElement.setAttribute('data-thumbs', thumbSize()); }
+  // 端末で動きを減らす設定にしているか（そのときは設定がオンでも動かさない）
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function api(url, opts) {
@@ -173,7 +211,8 @@
     // 今いる場所（3 つの表示で共有。lib が null ならソースの一覧）
     files: { lib: null, libName: '', path: '', crumbs: [] },
     folders: [],
-    page: 'browse', // browse（フォルダの一覧）/ bookmarks / history
+    page: 'browse', // browse（フォルダの一覧）/ bookmarks / history / settings
+    histFilter: ['all', 'video', 'image', 'archive'].indexOf(store('histFilter')) >= 0 ? store('histFilter') : 'all', // 履歴の分類（T283）
     bookmarks: [], // フォルダのブックマーク（サーバーの保存。機器をまたいで共有）
     bmFolders: [], // ブックマークをまとめるフォルダ（1 段だけ。サーバーの保存。T249）
     history: [], // ブラウザで開いたもの（サーバーの保存。新しい順）
@@ -209,6 +248,8 @@
 
   function reload() {
     state.page = 'browse';
+    // 開いたときの画面を「最後に見ていた場所」にしたとき用に、表示とフォルダを覚える（T283）
+    store('lastPlace', JSON.stringify({ mode: state.mode, files: state.files }));
     state.gen++;
     state.items = [];
     state.total = 0;
@@ -523,6 +564,7 @@
   setIcon('side-bm-icon', ICON.bookmark);
   setIcon('side-hist-icon', ICON.history);
   setIcon('side-logout-icon', ICON.logout);
+  setIcon('side-settings-icon', ICON.settings);
   // 狭い画面では、開いたら重ねて出し、どこかを押したら閉じる
   function openSide() {
     side.classList.add('side--open');
@@ -555,6 +597,10 @@
     showPage('history');
     loadHistory(); // 別の機器で開いた分も出す
   });
+  $('side-settings').addEventListener('click', function () {
+    closeSide();
+    showPage('settings');
+  });
 
   // サイドバーの選ばれている項目と、ページごとに出す・隠すもの
   function applyPageChrome() {
@@ -562,6 +608,7 @@
     $('side-sources').classList.toggle('side__item--on', browse && !state.files.lib);
     $('side-bookmarks').classList.toggle('side__item--on', state.page === 'bookmarks');
     $('side-history').classList.toggle('side__item--on', state.page === 'history');
+    $('side-settings').classList.toggle('side__item--on', state.page === 'settings');
     $('search-row').hidden = !browse;
     $('page-action').hidden = state.page !== 'history' || !state.history.length;
     $('bm-new-folder').hidden = state.page !== 'bookmarks';
@@ -584,7 +631,7 @@
     setStatus('');
     var c = $('crumbs');
     c.innerHTML = '';
-    c.appendChild(el('span', 'page-title', t(page === 'bookmarks' ? 'side.bookmarks' : 'side.history')));
+    c.appendChild(el('span', 'page-title', t('side.' + page)));
     applyPageChrome();
     renderPage();
     window.scrollTo(0, 0);
@@ -592,6 +639,7 @@
   function renderPage() {
     if (state.page === 'bookmarks') renderBookmarksPage();
     else if (state.page === 'history') renderHistoryPage();
+    else if (state.page === 'settings') renderSettingsPage();
     applyPageChrome();
   }
   // 1 行: 左に大きめのサムネイルかアイコン・名前・どこか・右に小さな文字（日時）か × のボタン
@@ -1108,14 +1156,39 @@
   function historyWhere(h) {
     return [h.libName].concat((h.crumbs || []).map(function (c) { return c.name; })).join(' › ');
   }
+  // 履歴の分類（T283）。動画には長さのある Web ブックマークも入れる（動画の表示と同じ）
+  var HIST_FILTERS = ['all', 'video', 'image', 'archive'];
+  function historyKind(h) {
+    if (h.mediaType === 'video' || h.mediaType === 'web_bookmark') return 'video';
+    if (h.mediaType === 'archive') return 'archive';
+    return 'image';
+  }
   function renderHistoryPage() {
     view.innerHTML = '';
     if (!state.history.length) {
       setStatus(t('side.noHistory'));
       return;
     }
-    setStatus('');
-    state.history.forEach(function (h) {
+    var chips = el('div', 'hist-filter');
+    chips.setAttribute('role', 'tablist');
+    HIST_FILTERS.forEach(function (f) {
+      var b = el('button', 'hist-filter__chip' + (state.histFilter === f ? ' hist-filter__chip--on' : ''), t('history.filter.' + f));
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', state.histFilter === f ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        state.histFilter = f;
+        store('histFilter', f);
+        renderPage();
+      });
+      chips.appendChild(b);
+    });
+    view.appendChild(chips);
+    var shown = state.history.filter(function (h) {
+      return state.histFilter === 'all' || historyKind(h) === state.histFilter;
+    });
+    setStatus(shown.length ? '' : t('history.noneOfKind'));
+    shown.forEach(function (h) {
       var thumb = thumbImg({ media_id: h.mediaId, media_type: h.mediaType }, 'prow__img');
       var when = new Date(Number(h.at)).toLocaleString(WC.lang === 'ja' ? 'ja-JP' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       view.appendChild(pageRow(thumb, h.filename, historyWhere(h), when, function () { openFromHistory(h); }, function () {
@@ -1128,6 +1201,52 @@
       }, t('history.remove')));
     });
   }
+  // ─── 設定（T283）──────────────────────────────────────────
+  // この機器だけの設定（ブラウザに保存）。項目は増やしていく
+  function renderSettingsPage() {
+    view.innerHTML = '';
+    setStatus('');
+    var box = el('div', 'settings');
+    box.appendChild(el('p', 'settings__note', t('settings.deviceNote')));
+    function choiceRow(label, hint, key, choices, current, format, onChange) {
+      var row = el('div', 'settings__row');
+      var text = el('div', 'settings__text');
+      text.appendChild(el('div', 'settings__label', label));
+      if (hint) text.appendChild(el('div', 'settings__hint', hint));
+      row.appendChild(text);
+      var sel = el('select', 'select settings__select');
+      choices.forEach(function (c) {
+        var o = el('option', null, format(c));
+        o.value = String(c);
+        if (c === current) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.setAttribute('aria-label', label);
+      sel.addEventListener('change', function () {
+        store(key, sel.value);
+        if (onChange) onChange(sel.value);
+      });
+      row.appendChild(sel);
+      box.appendChild(row);
+    }
+    box.appendChild(el('h3', 'settings__group', t('settings.video')));
+    choiceRow(t('settings.videoSkip'), t('settings.videoSkipHint'), 'videoSkip', VIDEO_SKIPS, videoSkipSec(),
+      function (n) { return t('settings.seconds', { n: n }); });
+    box.appendChild(el('h3', 'settings__group', t('settings.reader')));
+    choiceRow(t('settings.readerJump'), t('settings.readerJumpHint'), 'readerJump', READER_JUMPS, readerJumpPages(),
+      function (n) { return t('settings.pages', { n: n }); });
+    choiceRow(t('settings.readerAnim'), t('settings.readerAnimHint'), 'readerAnim', [1, 0], readerAnim() ? 1 : 0,
+      function (n) { return t(n ? 'settings.on' : 'settings.off'); });
+    choiceRow(t('settings.readerTap'), t('settings.readerTapHint'), 'readerTap', READER_TAPS, Math.round(readerTapZone() * 100),
+      function (n) { return t('settings.percent', { n: n }); });
+    box.appendChild(el('h3', 'settings__group', t('settings.general')));
+    choiceRow(t('settings.startScreen'), t('settings.startScreenHint'), 'startScreen', START_SCREENS, startScreen(),
+      function (v) { return t('settings.start.' + v); });
+    choiceRow(t('settings.thumbSize'), t('settings.thumbSizeHint'), 'thumbSize', THUMB_SIZES, thumbSize(),
+      function (v) { return t('settings.thumb.' + v); }, applyThumbSize);
+    view.appendChild(box);
+  }
+
   $('page-action').addEventListener('click', function () {
     api('/api/history/clear', { method: 'POST', body: {} })
       .then(function () {
@@ -1291,7 +1410,7 @@
     if (!silent && history.state && history.state.ov) history.back();
   }
   $('ov-close').addEventListener('click', function () { closeOverlay(); });
-  window.addEventListener('popstate', function () { if (current) closeOverlay(true); });
+  window.addEventListener('popstate', function () { if (current && !current.pip) closeOverlay(true); });
   $('ov-info').addEventListener('click', function () {
     if (!current) return;
     if (!info.hidden) {
@@ -1395,32 +1514,84 @@
     player.appendChild(screen);
     player.appendChild(hint);
     player.appendChild(bar);
-    // 真ん中の幅の広い閉じるボタン（書庫・画像と同じ。T249）。画面を押すと出し、ほかのところを押すと隠す。
-    // 全画面のときにも出るよう、全画面にする要素（player）の中に置く
-    var closeBig = el('button', 'reader-close');
-    closeBig.type = 'button';
-    var closeHead = el('span', 'reader-close__head');
-    closeHead.appendChild(svgIcon(ICON.close, 20));
-    closeHead.appendChild(el('span', null, t('viewer.close')));
-    closeBig.appendChild(closeHead);
-    var closeName = el('span', 'reader-close__name', '');
-    closeBig.appendChild(closeName);
-    var closeWhere = el('span', 'reader-close__where', '');
-    closeBig.appendChild(closeWhere);
-    closeBig.addEventListener('click', function (e) {
+    // 上の帯: 左に閉じるボタン、ファイル名と場所（T283。以前は書庫と同じ真ん中の閉じるボタンに出していた）。
+    // 操作部と一緒に出し入れする。全画面のときにも出るよう、全画面にする要素（player）の中に置く
+    var top = el('div', 'player-top');
+    var closeB = el('button', 'pbtn player-top__close');
+    closeB.type = 'button';
+    closeB.appendChild(svgIcon(ICON.close, 22));
+    closeB.title = t('viewer.close');
+    closeB.setAttribute('aria-label', t('viewer.close'));
+    closeB.addEventListener('click', function (e) {
       e.stopPropagation();
       closeOverlay();
     });
-    player.appendChild(closeBig);
+    var topText = el('div', 'player-top__text');
+    var closeName = el('div', 'player-top__name', '');
+    var closeWhere = el('div', 'player-top__where', '');
+    topText.appendChild(closeName);
+    topText.appendChild(closeWhere);
+    top.appendChild(closeB);
+    top.appendChild(topText);
+    // 詳細（評価・タグ）のボタンも同じ行の右端に（T283。ユーザーから。外側の上の帯は動画では出さない）
+    var infoB = el('button', 'pbtn player-top__info');
+    infoB.type = 'button';
+    infoB.innerHTML = $('ov-info').innerHTML;
+    infoB.title = t('viewer.info');
+    infoB.setAttribute('aria-label', t('viewer.info'));
+    infoB.addEventListener('click', function (e) {
+      e.stopPropagation();
+      $('ov-info').click();
+      poke();
+    });
+    top.appendChild(infoB);
+    player.appendChild(top);
+    // 真ん中の一時停止 / 再生（薄く。操作部と一緒に出し入れする。T283）
+    var centerB = el('button', 'player-center');
+    centerB.type = 'button';
+    centerB.addEventListener('click', function (e) {
+      e.stopPropagation();
+      togglePlay();
+      poke();
+    });
+    player.appendChild(centerB);
+    // ダブルタップで送ったときの表示（T283。ユーザーから: YouTube のように、押した側に ▶▶▶ と送った秒数の合計を出す）
+    function skipFx(cls, arrow) {
+      var fx = el('div', 'skip-fx ' + cls);
+      fx.hidden = true;
+      var arrows = el('div', 'skip-fx__arrows');
+      for (var k = 0; k < 3; k++) arrows.appendChild(el('span', 'skip-fx__arrow', arrow));
+      fx.appendChild(arrows);
+      var label = el('div', 'skip-fx__label', '');
+      fx.appendChild(label);
+      player.appendChild(fx);
+      return { box: fx, label: label, total: 0, timer: null };
+    }
+    var fxBack = skipFx('skip-fx--back', '◀');
+    var fxFwd = skipFx('skip-fx--fwd', '▶');
+    // 続けて叩いている間は秒数を足していき、止めたら少しして消す
+    function showSkipFx(dir, sec) {
+      var fx = dir < 0 ? fxBack : fxFwd;
+      var other = dir < 0 ? fxFwd : fxBack;
+      other.box.hidden = true;
+      other.total = 0;
+      fx.total += sec;
+      fx.label.textContent = t('player.skipSec', { n: fx.total });
+      // 叩くたびに矢印の流れを始めからやり直す
+      fx.box.hidden = false;
+      fx.box.classList.remove('skip-fx--play');
+      void fx.box.offsetWidth;
+      fx.box.classList.add('skip-fx--play');
+      clearTimeout(fx.timer);
+      fx.timer = setTimeout(function () {
+        fx.box.hidden = true;
+        fx.total = 0;
+      }, 800);
+    }
     stage.appendChild(player);
     var firstLoad = true;
     var lastSaveAt = 0;
     var vItem = null; // v で再生している動画（続きの記録に使う）
-    var closeShown = false; // 真ん中の閉じるボタンを出しているか
-    function setCloseShown(on) {
-      closeShown = on;
-      overlay.classList.toggle('overlay--close-on', on);
-    }
 
     var v = null; // 再生中の <video>（再生できないものを開いているときは null）
     var gen = 0; // 開き直したら古い応答を捨てる
@@ -1488,8 +1659,9 @@
     volR.max = '100';
     volR.step = '1';
     volR.setAttribute('aria-label', t('player.volume'));
+    var pipB = pbtn(ICON.pip, t('player.pip'), enterPip);
     var fsB = pbtn(ICON.fullscreen, t('player.fullscreen'), toggleFullscreen);
-    [prevB, playB, nextB, time, spacer, repeatB, volB, volR, fsB].forEach(function (e) { row.appendChild(e); });
+    [prevB, playB, nextB, time, spacer, repeatB, volB, volR, pipB, fsB].forEach(function (e) { row.appendChild(e); });
     bar.appendChild(seek);
     bar.appendChild(row);
     renderRepeat();
@@ -1537,8 +1709,9 @@
     }
     // 再生できるものだけシーク・再生・音量・全画面を出す（前へ・次へ・リピートはいつも出す）
     function setReady(ready) {
-      [seek, playB, time, volB, volR, fsB].forEach(function (e) { e.hidden = !ready; });
+      [seek, playB, time, volB, volR, pipB, fsB, centerB].forEach(function (e) { e.hidden = !ready; });
       if (ready && !canSetVolume()) volR.hidden = true;
+      if (ready && !pipSupported()) pipB.hidden = true;
       player.classList.toggle('player--ready', ready);
     }
     function load() {
@@ -1650,6 +1823,10 @@
       });
       me.addEventListener('loadedmetadata', renderTime);
       me.addEventListener('durationchange', renderTime);
+      me.addEventListener('leavepictureinpicture', function () { if (me === v) onPipLeave(); });
+      me.addEventListener('webkitpresentationmodechanged', function () {
+        if (me === v && me.webkitPresentationMode !== 'picture-in-picture') onPipLeave();
+      });
       me.addEventListener('volumechange', renderVolume);
       me.addEventListener('ended', function () {
         if (me !== v) return;
@@ -1694,6 +1871,87 @@
       var playing = !!v && !v.paused && !v.ended;
       setIconOf(playB, playing ? ICON.pause : ICON.play);
       setLabel(playB, t(playing ? 'player.pause' : 'player.play'));
+      centerB.innerHTML = '';
+      centerB.appendChild(svgIcon(playing ? ICON.pause : ICON.play, 40));
+      setLabel(centerB, t(playing ? 'player.pause' : 'player.play'));
+    }
+
+    // ピクチャーインピクチャー（T283）: 動画を画面の隅に小さく出したまま、一覧に戻る。
+    // プレーヤーは閉じずに隠すだけにする（閉じると <video> が消えて小さな画面も終わる）。
+    // 小さな画面から戻したらプレーヤーを出し直し、小さな画面を閉じたら（止まる）プレーヤーも閉じる
+    function pipSupported() {
+      var probe = v || document.createElement('video');
+      // iPhone のホーム画面のアプリは、ページからのピクチャーインピクチャーを断る（NotSupportedError。Safari で開けばできる。
+      // ユーザーの実機で確かめた）。ボタンを出さない
+      var standalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      if (standalone && probe.webkitSetPresentationMode) return false;
+      return !!((document.pictureInPictureEnabled && probe.requestPictureInPicture) ||
+        (probe.webkitSupportsPresentationMode && probe.webkitSupportsPresentationMode('picture-in-picture')));
+    }
+    function enterPip() {
+      if (!v) return;
+      var me = v;
+      // iPhone の Safari は、標準の方式（requestPictureInPicture）が断られることがあった（ホーム画面のアプリで「できませんでした」。
+      // ユーザーから）。iPhone 自前の方式（webkitSetPresentationMode）があればそちらで入る。
+      // 自前の方式は失敗しても例外にならないので、入ったかは知らせ（webkitpresentationmodechanged）で受け、来なければ失敗にする
+      if (me.webkitSupportsPresentationMode && me.webkitSupportsPresentationMode('picture-in-picture') && me.webkitSetPresentationMode) {
+        var entered = false;
+        var onMode = function () {
+          if (me.webkitPresentationMode !== 'picture-in-picture') return;
+          entered = true;
+          me.removeEventListener('webkitpresentationmodechanged', onMode);
+          afterPip(me);
+        };
+        me.addEventListener('webkitpresentationmodechanged', onMode);
+        try {
+          me.webkitSetPresentationMode('picture-in-picture');
+        } catch (e) {
+          me.removeEventListener('webkitpresentationmodechanged', onMode);
+          pipFailed(e);
+          return;
+        }
+        setTimeout(function () {
+          if (entered) return;
+          me.removeEventListener('webkitpresentationmodechanged', onMode);
+          if (me.webkitPresentationMode === 'picture-in-picture') afterPip(me);
+          else pipFailed({ name: 'mode:' + me.webkitPresentationMode });
+        }, 1500);
+        return;
+      }
+      if (!(document.pictureInPictureEnabled && me.requestPictureInPicture)) return;
+      me.requestPictureInPicture().then(function () { afterPip(me); }).catch(pipFailed);
+    }
+    // 失敗の理由を添えて知らせる（実機でしか分からないことが多いので、名前だけでも出す）
+    function pipFailed(e) {
+      toast(t('player.pipFailed') + (e && e.name ? '（' + e.name + '）' : ''));
+    }
+    function afterPip(me) {
+      if (me !== v || !current || current.pip) return;
+      if (pseudoFs) setPseudoFs(false);
+      if (fullscreenElement() === player) exitFullscreen();
+      hideForPip();
+    }
+    // プレーヤーは消さずに見えなくするだけにする（iPhone は <video> を表示から外すと小さな画面も終わることがあるため。推測）
+    function hideForPip() {
+      current.pip = true;
+      overlay.classList.add('overlay--pip');
+      document.body.classList.remove('noscroll');
+      // 戻るボタンの記録（開いたときに積んだ分）を外す。popstate では閉じない（current.pip）
+      if (history.state && history.state.ov) history.back();
+    }
+    function onPipLeave() {
+      if (!current || !current.pip) return;
+      current.pip = false;
+      if (v && !v.paused && !v.ended) {
+        // 小さな画面から戻した: プレーヤーを出し直す
+        overlay.classList.remove('overlay--pip');
+        document.body.classList.add('noscroll');
+        history.pushState({ ov: true }, '');
+        poke();
+      } else {
+        closeOverlay(true);
+      }
     }
     function renderTime() {
       if (!v) return;
@@ -1808,20 +2066,21 @@
       showChrome();
       if (v && !v.paused && !v.ended) {
         hideTimer = setTimeout(function () {
-          if (v && !v.paused && info.hidden && !seeking) {
-            overlay.classList.add('overlay--chrome-off');
-            setCloseShown(false); // 操作部と一緒に隠す（マウスを動かしただけでは出し直さない）
-          }
+          if (v && !v.paused && info.hidden && !seeking) overlay.classList.add('overlay--chrome-off');
         }, 3000);
       }
     }
-    function showHint(text) {
+    // atBar: 時間の表示は真ん中ではなく下のバーの少し上に出す（T283。ユーザーから: 真ん中だと動画が見えにくい）。
+    // 音量・ミュートなどは今までどおり真ん中
+    function showHint(text, atBar) {
       hint.textContent = text;
+      hint.classList.toggle('player__hint--bar', !!atBar);
       hint.hidden = false;
       clearTimeout(hintTimer);
       hintTimer = setTimeout(function () { hint.hidden = true; }, 800);
     }
-    function seekBy(sec) {
+    // quiet: 真ん中に時間を出さない（ダブルタップは押した側に ▶▶▶ を出すので。T283）
+    function seekBy(sec, quiet) {
       if (!v) return;
       var d = duration();
       var base = wheelTarget !== null ? wheelTarget : v.currentTime;
@@ -1829,7 +2088,7 @@
       if (d) to = Math.min(to, d);
       wheelTarget = to;
       v.currentTime = to;
-      showHint(fmtTime(to) + ' / ' + fmtTime(d));
+      if (!quiet) showHint(fmtTime(to) + ' / ' + fmtTime(d), true);
       renderTime();
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(function () { wheelTarget = null; }, 400);
@@ -1855,7 +2114,14 @@
     // タッチ: 左右になぞるとシーク（離したところへ。画面の幅で最大 3 分）、上下になぞると音量。軽く触ると操作部の出し入れ。
     // マウス: 押すと再生 / 一時停止
     var drag = null;
+    // ダブルタップで送る（T283）: 前に押した端（-1 左 / 1 右 / 0 真ん中）と時刻、1 回だけのときに出し入れする予約
+    var DOUBLE_TAP_MS = 300;
+    var tapSide = 0;
+    var tapAt = 0;
+    var tapTimer = null;
+    var lastTouchAt = 0; // 指のダブルタップで dblclick（全画面）が来ても無視する
     screen.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse') lastTouchAt = Date.now();
       if (!e.isPrimary) { drag = null; return; }
       drag = {
         x: e.clientX, y: e.clientY, t: Date.now(), type: e.pointerType, mode: null, to: null,
@@ -1884,6 +2150,7 @@
         drag.to = to;
         var diff = Math.round(to - drag.time);
         hint.textContent = (diff >= 0 ? '+' : '−') + fmtTime(Math.abs(diff)) + '  (' + fmtTime(to) + ' / ' + fmtTime(d) + ')';
+        hint.classList.add('player__hint--bar');
         hint.hidden = false;
         clearTimeout(hintTimer);
         seeking = true;
@@ -1907,33 +2174,61 @@
       }
       if (g.mode) { poke(); return; }
       if (Date.now() - g.t > 500) return;
-      // 押すと真ん中の閉じるボタンを出し、もう一度押すと（閉じるボタンのほかならどこでも）隠す（書庫・画像と同じ。T249）
+      var chromeOn = !overlay.classList.contains('overlay--chrome-off');
       if (g.type === 'mouse') {
-        togglePlay(); // マウスは今までどおり再生 / 一時停止も
-        setCloseShown(!closeShown);
+        togglePlay(); // マウスは今までどおり押すと再生 / 一時停止（送るのは ← → キーとホイール）
         poke();
         return;
       }
-      if (closeShown) {
-        setCloseShown(false);
-        if (v && !v.paused) overlay.classList.add('overlay--chrome-off');
-      } else {
-        setCloseShown(true);
+      // 指: 左右の端をダブルタップすると何秒か戻す / 送る（設定の秒数。T283。ユーザーから: 1 回押しただけで送ると誤って送る）。
+      // 続けて叩くとさらに送る。1 回だけなら、どこでも操作部（上の帯・真ん中の一時停止・下の帯）の出し入れ
+      // （端はダブルタップを待つので、出し入れが少し遅れる）
+      var rect = screen.getBoundingClientRect();
+      var x = g.x - rect.left;
+      var side = !v ? 0 : x < rect.width * 0.3 ? -1 : x > rect.width * 0.7 ? 1 : 0;
+      var now = Date.now();
+      if (side && tapSide === side && now - tapAt < DOUBLE_TAP_MS) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        tapAt = now;
+        seekBy(side * videoSkipSec(), true);
+        showSkipFx(side, videoSkipSec());
+        // どこを押しても操作部を出し、消える時間も同じにする（ユーザーから。以前は出していないと出さず、
+        // 送った秒数の表示だけが一瞬出て、操作部が出てすぐ消えたように見えた）
         poke();
+        return;
       }
+      clearTimeout(tapTimer);
+      tapSide = side;
+      tapAt = now;
+      // 出すか隠すかは押したときの状態で決める（待っている間にほかの理由で出ても、隠してしまわないように）
+      var show = !chromeOn;
+      if (!side) { setChromeShown(show); return; }
+      tapTimer = setTimeout(function () { tapTimer = null; setChromeShown(show); }, DOUBLE_TAP_MS);
     });
+    function setChromeShown(show) {
+      if (show) poke();
+      else overlay.classList.add('overlay--chrome-off');
+    }
     screen.addEventListener('pointercancel', function () {
       if (drag && drag.mode === 'seek') { seeking = false; hint.hidden = true; renderTime(); }
       drag = null;
     });
     screen.addEventListener('dblclick', function (e) {
+      if (Date.now() - lastTouchAt < 1000) return; // 指のダブルタップは送る操作（全画面にしない）
       if (v && e.target === v) toggleFullscreen();
     });
-    player.addEventListener('mousemove', function () { poke(); });
+    player.addEventListener('mousemove', function () {
+      // 指で押したあとに iPhone などが送ってくるマウスの動きは無視する（T283。ユーザーから: 端を押すと操作部が
+      // 一瞬出てすぐ消えた。この動きで出したあと、ダブルタップを待っていた出し入れが隠していた）
+      if (Date.now() - lastTouchAt < 1000) return;
+      poke();
+    });
 
     function onKey(e) {
       var tag = e.target && e.target.tagName;
       if ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'TEXTAREA') return; // タグの入力中は奪わない
+      if (current && current.pip) return; // 小さな画面で見ている間（プレーヤーは隠れている）は奪わない
       if (e.key === 'Escape') {
         if (pseudoFs) setPseudoFs(false); // 自前の全画面は Esc で戻す（閉じない）
         else if (!fullscreenElement()) closeOverlay();
@@ -1941,8 +2236,8 @@
       }
       if (!v) return;
       if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlay(); poke(); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); seekBy(5); poke(); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); seekBy(-5); poke(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); seekBy(videoSkipSec()); poke(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); seekBy(-videoSkipSec()); poke(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); volumeBy(0.05); poke(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); volumeBy(-0.05); poke(); }
       else if (e.key === 'f') toggleFullscreen();
@@ -1961,8 +2256,14 @@
       clearTimeout(hideTimer);
       clearTimeout(hintTimer);
       clearTimeout(wheelTimer);
+      clearTimeout(tapTimer);
+      clearTimeout(fxBack.timer);
+      clearTimeout(fxFwd.timer);
+      // 小さな画面で見ていたら終わる（<video> を外すので、どのみち終わる）
+      if (v && document.pictureInPictureElement === v && document.exitPictureInPicture) {
+        document.exitPictureInPicture().catch(function () {});
+      }
       stopVideo();
-      setCloseShown(false);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onHidden);
       document.removeEventListener('fullscreenchange', renderFullscreen);
@@ -2071,11 +2372,16 @@
     seek.type = 'range';
     seek.min = '0';
     var label = el('span', 'page-label');
-    bottom.appendChild(seek);
+    // 枚数はバーの上の左端に（T283。ユーザーから）
     bottom.appendChild(label);
+    bottom.appendChild(seek);
     overlay.appendChild(bottom);
+    // 操作部を隠して見ている間、左下に今の位置（25 / 63）を小さく出す（T283。操作部を出すと消える）
+    var pos = el('div', 'page-pos', '');
+    overlay.appendChild(pos);
     // ページの一覧: 今のページを開いたまま、画面の真ん中より少し下に横に並べる（横にスクロールし、押すとそのページへ）
     var strip = el('div', 'page-strip');
+    strip.setAttribute('aria-label', t('reader.pages'));
     strip.hidden = true;
     overlay.appendChild(strip);
     var stripBtns = [];
@@ -2118,10 +2424,6 @@
       if (!l || !alive) return;
       closeWhere.textContent = [l.libName].concat(l.folders || []).join(' › ');
     }).catch(function () { /* 場所が出なくても閉じられる */ });
-    var stripBtn = toolButton(t('reader.pages'), function () {
-      if (strip.hidden) openStrip();
-      else closeStrip();
-    }, ICON.pageStrip);
     var origBtn = isImages ? toolButton(t('viewer.original'), function () {
       orig = !orig;
       render();
@@ -2177,6 +2479,8 @@
     }
     function render() {
       if (!count) return;
+      // めくった向き（前のページから先へ = 1、戻る = -1。開いたときと描き直しだけのときは 0）
+      var turned = lastPage >= 0 && page !== lastPage ? (page > lastPage ? 1 : -1) : 0;
       if (page !== lastPage) {
         orig = false;
         lastPage = page;
@@ -2196,6 +2500,15 @@
         origBtn.classList.toggle('tool--on', orig);
       }
       var g = group(page);
+      // めくるときの動き（T283。設定で止められる）: 紙の角をめくるように（下の pageCurl）。
+      // めくる前のページの写しと、その大きさ（新しいページもだいたい同じ大きさとして使う）を取っておく
+      var animate = turned && readerAnim() && !reduceMotion() && !skipCurl;
+      var oldCopy = null;
+      var oldRect = null;
+      if (animate && pagesEl.children.length) {
+        oldCopy = pagesEl.cloneNode(true);
+        oldRect = pagesRect();
+      }
       pagesEl.innerHTML = '';
       pagesEl.className = 'pages' + (g.length > 1 ? ' pages--spread' : '') + (rtl ? ' pages--rtl' : '');
       g.forEach(function (i) {
@@ -2204,10 +2517,18 @@
         im.src = pageUrl(i);
         pagesEl.appendChild(im);
       });
+      if (oldCopy && oldRect) {
+        // どちらも今のページをめくり上げて、下に（もう描いてある）移る先のページを見せる。
+        // 先へは綴じていない側の角から、戻るときは綴じ側の角から（どちらも絵の端の角。T283。ユーザーから:
+        // 以前の戻る動きは綴じ側の向こう＝画面の端から紙が出てきた）
+        pageCurl(oldCopy, null, oldRect, turned > 0 ? rtl : !rtl, true);
+      }
       var last = g[g.length - 1];
       label.textContent = t('reader.page', { page: (g.length > 1 ? (g[0] + 1) + '-' + (last + 1) : page + 1), total: count });
+      pos.textContent = label.textContent;
       seek.max = String(count - 1);
       seek.value = String(page);
+      clearSeekTarget();
       seek.style.direction = rtl ? 'rtl' : 'ltr';
       setToolIcon(dirBtn, rtl ? ICON.rtl : ICON.ltr, t(rtl ? 'reader.rtl' : 'reader.ltr'));
       setToolIcon(spreadBtn, spread ? ICON.spread : ICON.single, t(spread ? 'reader.spread' : 'reader.single'));
@@ -2219,6 +2540,249 @@
       markStrip(false);
       saveProgress();
     }
+    // ページの絵が実際に出ている範囲（ステージの中の座標）。見開きは 2 枚を合わせた範囲。読めていなければステージ全体
+    function pagesRect() {
+      var s = stage.getBoundingClientRect();
+      var l = Infinity, tp = Infinity, r = -Infinity, b = -Infinity;
+      Array.prototype.forEach.call(pagesEl.querySelectorAll('img'), function (im) {
+        var q = im.getBoundingClientRect();
+        if (q.width < 2 || q.height < 2) return;
+        // 絵は object-fit: contain で要素の中に収まっているので、要素ではなく絵の出ている範囲を使う
+        var x = q.left, y = q.top, w = q.width, h = q.height;
+        if (im.naturalWidth && im.naturalHeight) {
+          var sc = Math.min(q.width / im.naturalWidth, q.height / im.naturalHeight);
+          w = im.naturalWidth * sc;
+          h = im.naturalHeight * sc;
+          var pos = getComputedStyle(im).objectPosition.split(' ');
+          var fx = pos[0] === 'left' || pos[0] === '0%' || pos[0] === '0px' ? 0 : pos[0] === 'right' || pos[0] === '100%' ? 1 : 0.5;
+          x = q.left + (q.width - w) * fx;
+          y = q.top + (q.height - h) / 2;
+        }
+        l = Math.min(l, x); tp = Math.min(tp, y); r = Math.max(r, x + w); b = Math.max(b, y + h);
+      });
+      if (!(r > l && b > tp)) return { x: 0, y: 0, w: s.width, h: s.height };
+      return { x: l - s.left, y: tp - s.top, w: r - l, h: b - tp };
+    }
+
+    // 紙の角をめくる動き（T283。ユーザーから: 紙のカタログのように）。
+    // 綴じていない側の下の角を、綴じ側の向こうへ引いていく。折り目は「角」と「引いた先」を結ぶ線の垂直二等分線で、
+    // 折り目より綴じ側はそのまま、角の側は折り返して裏（紙の色）を見せ、めくれた下には次のページが見える。
+    // leaf: めくる紙の写し、under: めくった下に見せる写し（戻るときの今のページ。先へは下にある本物）、
+    // forward: true で 0 → 1（めくり上げる）、false で 1 → 0（めくり戻す）
+    var curlBox = null;
+    var curlFrame = 0;
+    function stopCurl() {
+      if (curlFrame) cancelAnimationFrame(curlFrame);
+      curlFrame = 0;
+      if (curlBox) curlBox.remove();
+      curlBox = null;
+    }
+    // めくる紙を組み立てる。layers は下から順に重ねる写し（めくった下に見せるもの）、leaf はめくる紙。
+    // 返す draw(tt, lift) で形を決める（tt: 0 = めくる前、1 = めくり終わり。lift: 指で上下にずらした分）
+    function makeCurl(layers, leaf, rect, hingeRight) {
+      stopCurl();
+      var box = el('div', 'curl');
+      function layerClass(node) {
+        return 'pages curl__layer' + (rtl ? ' pages--rtl' : '') + (node.children.length > 1 ? ' pages--spread' : '');
+      }
+      layers.forEach(function (node) {
+        node.className = layerClass(node);
+        box.appendChild(node);
+      });
+      leaf.className = layerClass(leaf);
+      box.appendChild(leaf);
+      var shade = el('div', 'curl__shade');
+      var flap = el('div', 'curl__flap');
+      box.appendChild(shade);
+      box.appendChild(flap);
+      stage.appendChild(box);
+      curlBox = box;
+      var W = rect.w;
+      var H = rect.h;
+      var bw = stage.clientWidth;
+      var bh = stage.clientHeight;
+      var c0 = hingeRight ? { x: 0, y: H } : { x: W, y: H };
+      var c1 = hingeRight ? { x: 2 * W, y: H } : { x: -W, y: H };
+      function poly(pts) {
+        if (pts.length < 3) return 'polygon(0 0, 0 0, 0 0)';
+        return 'polygon(' + pts.map(function (q) { return (q.x + rect.x) + 'px ' + (q.y + rect.y) + 'px'; }).join(', ') + ')';
+      }
+      // 多角形を直線で切って、片側（side > 0 なら n の向き）だけを残す
+      function clipHalf(pts, m, n, side) {
+        var out = [];
+        function d(q) { return side * ((q.x - m.x) * n.x + (q.y - m.y) * n.y); }
+        for (var i = 0; i < pts.length; i++) {
+          var a = pts[i];
+          var b = pts[(i + 1) % pts.length];
+          var da = d(a);
+          var db = d(b);
+          if (da >= 0) out.push(a);
+          if ((da >= 0) !== (db >= 0)) {
+            var k = da / (da - db);
+            out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+          }
+        }
+        return out;
+      }
+      // 折り目のところを暗く、離れるほど薄くする線形のグラデーション（向きは dir。ボックス全体の座標で計算する）
+      function shadeGrad(m, dir, dark, spread) {
+        var deg = Math.atan2(dir.x, -dir.y) * 180 / Math.PI;
+        var len = Math.abs(bw * dir.x) + Math.abs(bh * dir.y);
+        var at = ((m.x + rect.x - bw / 2) * dir.x + (m.y + rect.y - bh / 2) * dir.y) / len + 0.5;
+        var end = at + spread / len;
+        return 'linear-gradient(' + deg + 'deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) ' + (at * 100) + '%, rgba(0,0,0,' + dark + ') ' + (at * 100) + '%, rgba(0,0,0,0) ' + (end * 100) + '%, rgba(0,0,0,0) 100%)';
+      }
+      function draw(tt, lift) {
+        var p = { x: c0.x + (c1.x - c0.x) * tt, y: c0.y - Math.sin(Math.PI * tt) * H * 0.16 + (lift || 0) * Math.sin(Math.PI * tt) };
+        var dx = p.x - c0.x;
+        var dy = p.y - c0.y;
+        var len = Math.hypot(dx, dy);
+        if (len < 0.5) {
+          leaf.style.clipPath = 'none';
+          flap.hidden = true;
+          shade.hidden = true;
+          return;
+        }
+        var n = { x: dx / len, y: dy / len };
+        var m = { x: (c0.x + p.x) / 2, y: (c0.y + p.y) / 2 };
+        var quad = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }];
+        var front = clipHalf(quad, m, n, 1);
+        var lifted = clipHalf(quad, m, n, -1);
+        leaf.style.clipPath = poly(front);
+        // めくれた紙の裏: 角の側を折り目で折り返した形
+        var back = lifted.map(function (q) {
+          var d = (q.x - m.x) * n.x + (q.y - m.y) * n.y;
+          return { x: q.x - 2 * d * n.x, y: q.y - 2 * d * n.y };
+        });
+        // 折り返した紙は絵の範囲の中だけに出す（T283。ユーザーから: めくり終わりが画面の端まで出ていた）
+        back = clipHalf(back, { x: 0, y: 0 }, { x: 1, y: 0 }, 1);
+        back = clipHalf(back, { x: W, y: 0 }, { x: 1, y: 0 }, -1);
+        back = clipHalf(back, { x: 0, y: 0 }, { x: 0, y: 1 }, 1);
+        back = clipHalf(back, { x: 0, y: H }, { x: 0, y: 1 }, -1);
+        flap.hidden = false;
+        flap.style.clipPath = poly(back);
+        flap.style.backgroundImage = shadeGrad(m, n, 0.22, Math.min(W, H) * 0.5);
+        // めくれた下に落ちる影（折り目のそばだけ）
+        shade.hidden = false;
+        shade.style.clipPath = poly(lifted);
+        shade.style.backgroundImage = shadeGrad(m, { x: -n.x, y: -n.y }, 0.35, Math.min(W, H) * 0.25);
+      }
+      // from → to へ動かして、終わったら done（指を離したあと・タップでめくったとき）
+      function animate(from, to, lift, dur, done) {
+        var start = performance.now();
+        function frame(now) {
+          var k = Math.min(1, (now - start) / dur);
+          var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+          draw(from + (to - from) * e, lift * (1 - e));
+          if (k < 1) curlFrame = requestAnimationFrame(frame);
+          else {
+            curlFrame = 0;
+            if (done) done();
+            stopCurl();
+          }
+        }
+        curlFrame = requestAnimationFrame(frame);
+      }
+      return { draw: draw, animate: animate, width: W };
+    }
+    // タップ・キーでめくったとき: 最後までひとりでに動かす
+    // leaf: めくる紙の写し、under: めくった下に見せる写し（戻るときの今のページ。先へは下にある本物）、
+    // forward: true で 0 → 1（めくり上げる）、false で 1 → 0（めくり戻す）
+    function pageCurl(leaf, under, rect, hingeRight, forward) {
+      var c = makeCurl(under ? [under] : [], leaf, rect, hingeRight);
+      c.draw(forward ? 0 : 1);
+      c.animate(forward ? 0 : 1, forward ? 1 : 0, 0, 400); // 約 0.4 秒（T283。ユーザーから: 以前の 0.65 秒は遅かった）
+    }
+
+    // 指でめくる（T283。ユーザーから: 指の動きに合わせてめくり、ある程度めくって離すとめくれる）。
+    // 横に動かし始めたらめくる紙を出し、指に合わせて動かす。離したときに 2 割を超えてめくっていた（か速く払った）ら
+    // 最後までめくってそのページへ、そうでなければ元に戻す。めくる動きを切っているとき・拡大中は今までどおりの払う操作
+    var drag = null;
+    var dragUsed = false; // 指でめくった操作では、払う操作（attachGestures）を使わない
+    var DRAG_THRESHOLD = 0.2;
+    function neighbor(dirForward) {
+      var g = group(page);
+      if (dirForward) {
+        var n = g[g.length - 1] + 1;
+        return n < count ? n : -1;
+      }
+      var pv = g[0] - 1;
+      return pv >= 0 ? group(pv)[0] : -1;
+    }
+    // そのページを描いた写し（めくる紙・めくった下に使う）
+    function pagesFor(i) {
+      var node = el('div', 'pages');
+      group(i).forEach(function (k) {
+        var im = el('img', 'page');
+        im.alt = '';
+        im.src = pageUrl(k);
+        node.appendChild(im);
+      });
+      return node;
+    }
+    function dragStart(e) {
+      dragUsed = false;
+      drag = null;
+      if (!count || e.touches.length !== 1) return;
+      if (!readerAnim() || reduceMotion()) return;
+      if (window.visualViewport && window.visualViewport.scale > 1.05) return;
+      var tch = e.touches[0];
+      drag = { x: tch.clientX, y: tch.clientY, t: Date.now(), on: false, forward: false, target: -1, curl: null, tt: 0, vx: 0, lastX: tch.clientX, lastT: Date.now() };
+    }
+    function dragMove(e) {
+      if (!drag || e.touches.length !== 1) return;
+      var tch = e.touches[0];
+      var dx = tch.clientX - drag.x;
+      var dy = tch.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        // 右綴じは指を右へ動かすと先へ（払う操作と同じ向き）
+        var forward = rtl ? dx > 0 : dx < 0;
+        var target = neighbor(forward);
+        if (target < 0) { drag = null; return; }
+        var rect = pagesRect();
+        var current = pagesEl.cloneNode(true);
+        var other = pagesFor(target);
+        drag.on = true;
+        drag.forward = forward;
+        drag.target = target;
+        dragUsed = true;
+        // 下に移る先のページ、上に今のページ（めくる紙）。先へは綴じていない側の角、戻るときは綴じ側の角からめくる
+        drag.curl = makeCurl([other], current, rect, forward ? rtl : !rtl);
+      }
+      var now = Date.now();
+      drag.vx = (tch.clientX - drag.lastX) / Math.max(1, now - drag.lastT);
+      drag.lastX = tch.clientX;
+      drag.lastT = now;
+      var amount = Math.min(1, Math.max(0, Math.abs(dx) / (drag.curl.width * 1.2)));
+      drag.tt = amount;
+      drag.lift = dy * 0.5;
+      drag.curl.draw(drag.tt, drag.lift);
+    }
+    function dragEnd() {
+      var d = drag;
+      drag = null;
+      if (!d || !d.on) return;
+      var amount = d.tt;
+      // 払った速さ（px/ms）がめくる向きに十分なら、少しでもめくる
+      var fling = (rtl ? d.vx : -d.vx) * (d.forward ? 1 : -1) > 0.6;
+      var commit = amount >= DRAG_THRESHOLD || (fling && amount > 0.03);
+      var to = commit ? 1 : 0;
+      var dur = Math.max(120, Math.abs(to - d.tt) * 300); // 離したあとの残り（めくり切る・戻る）は速めに
+      d.curl.animate(d.tt, to, d.lift, dur, function () {
+        if (!commit) return;
+        // めくり終わったら、動きを付けずにそのページを描く（もう同じ絵が見えている）
+        skipCurl = true;
+        page = d.target;
+        render();
+        skipCurl = false;
+      });
+    }
+    var skipCurl = false;
+    stage.addEventListener('touchstart', dragStart, { passive: true });
+    stage.addEventListener('touchmove', dragMove, { passive: true });
+    stage.addEventListener('touchend', dragEnd);
+    stage.addEventListener('touchcancel', dragEnd);
     function saveProgress() {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(function () {
@@ -2258,11 +2822,14 @@
           var b = el('button', 'ps');
           b.type = 'button';
           b.setAttribute('aria-label', t('reader.page', { page: i + 1, total: count }));
+          // 画像は枠の中、番号は枠の下（T283。ユーザーから）
+          var frame = el('span', 'ps__frame');
           var im = el('img');
           im.loading = 'lazy';
           im.alt = '';
           im.src = pageUrl(i, 256);
-          b.appendChild(im);
+          frame.appendChild(im);
+          b.appendChild(frame);
           b.appendChild(el('span', 'ps__n', String(i + 1)));
           b.addEventListener('click', function () { goto(i); });
           strip.appendChild(b);
@@ -2278,18 +2845,77 @@
       if (strip.hidden) return;
       var b = stripBtns[page];
       if (!b) return;
+      quietStripScroll(instant ? 200 : 700);
       b.scrollIntoView({ inline: "center", block: "nearest", behavior: instant ? "auto" : "smooth" });
     }
+    // 一覧を指で動かしたら、真ん中に来たページにバー（と枚数）を合わせる（T283。ユーザーから: バーで一覧が動くなら、
+    // 一覧でもバーが動くように）。表示はそのまま（押したときに移る）。
+    // こちらから一覧を動かしたとき（今のページに寄せる・バーに合わせる）は合わせ直さない
+    var stripQuietUntil = 0;
+    var stripScrollFrame = 0;
+    function quietStripScroll(ms) { stripQuietUntil = Date.now() + ms; }
+    strip.addEventListener('scroll', function () {
+      if (Date.now() < stripQuietUntil || stripScrollFrame) return;
+      stripScrollFrame = requestAnimationFrame(function () {
+        stripScrollFrame = 0;
+        if (Date.now() < stripQuietUntil || !stripBtns.length) return;
+        var r = strip.getBoundingClientRect();
+        var mid = r.left + r.width / 2;
+        var best = -1;
+        var bestDist = Infinity;
+        stripBtns.forEach(function (b, k) {
+          var br = b.getBoundingClientRect();
+          var dist = Math.abs(br.left + br.width / 2 - mid);
+          if (dist < bestDist) { bestDist = dist; best = k; }
+        });
+        if (best < 0) return;
+        seekTarget = best;
+        seek.value = String(best);
+        label.textContent = t('reader.page', { page: best + 1, total: count });
+      });
+    }, { passive: true });
     function openStrip() {
       buildStrip();
       strip.style.direction = rtl ? 'rtl' : 'ltr';
       strip.hidden = false;
-      stripBtn.classList.add('tool--on');
       markStrip(true);
     }
     function closeStrip() {
       strip.hidden = true;
-      stripBtn.classList.remove('tool--on');
+    }
+    // 操作部（閉じるボタン・上下の帯）とページの一覧は一緒に出し入れする（T283。以前は一覧を上のボタンで出していた）
+    function setChrome(on) {
+      overlay.classList.toggle('overlay--chrome-off', !on);
+      if (on) openStrip();
+      else {
+        closeStrip();
+        // バーで選びかけていた先は捨てて、今のページに戻す（ページ数の表示も描き直す）
+        if (seekTarget >= 0 && count) render();
+      }
+    }
+    // 下のバーを動かしている先（T283）: 表示は変えず、一覧をそこへ送って印を付ける。表示に移るのは一覧を押したとき。
+    // 以前は動かすたびにページを描き直していて、iPhone では少し動かしたところでバーを掴めなくなっていた
+    var seekTarget = -1;
+    function showSeekTarget(i) {
+      seekTarget = i;
+      label.textContent = t('reader.page', { page: i + 1, total: count });
+      if (strip.hidden) openStrip();
+      stripBtns.forEach(function (b, k) { b.classList.toggle('ps--target', k === i); });
+      var b = stripBtns[i];
+      if (b) {
+        quietStripScroll(200);
+        b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+      }
+    }
+    function clearSeekTarget() {
+      if (seekTarget < 0) return;
+      seekTarget = -1;
+      stripBtns.forEach(function (b) { b.classList.remove('ps--target'); });
+    }
+    // 隅を押して何ページか送る（T283。設定のページ数。向きは読む向きに合わせる）
+    function jump(n) {
+      if (!count) return;
+      goto(page + n);
     }
     // マウスのホイールの上下で帯を横に送る（下へ回すと先のページへ）
     strip.addEventListener('wheel', function (e) {
@@ -2298,25 +2924,34 @@
       var unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
       strip.scrollLeft += (rtl ? -1 : 1) * e.deltaY * unit;
     }, { passive: false });
-    seek.addEventListener('input', function () { goto(Number(seek.value)); });
+    seek.addEventListener('input', function () { showSeekTarget(Number(seek.value)); });
     var detach = attachGestures(stage, {
       onSwipe: function (dir) {
+        if (dragUsed) { dragUsed = false; return; } // 指でめくった（めくる・戻すは dragEnd が決めた）
         // 右綴じ: 指を右へ（左から右へ）払うと次のページ
         if (dir === 'right') { if (rtl) next(); else prev(); }
         else { if (rtl) prev(); else next(); }
       },
-      onTap: function (x) {
-        if (!strip.hidden) { closeStrip(); return; } // 帯を開いているときは、ページを押すと帯を閉じる
-        // 操作部（真ん中の閉じるボタン・上下の帯）を出しているときは、どこを押しても隠すだけにする
+      onTap: function (x, y) {
+        // 操作部（真ん中の閉じるボタン・上下の帯・ページの一覧）を出しているときは、どこを押しても隠すだけにする
         // （以前は真ん中をもう一度押さないと消えず、端を押すとページがめくれた。T249）
         if (!overlay.classList.contains('overlay--chrome-off')) {
-          overlay.classList.add('overlay--chrome-off');
+          setChrome(false);
           return;
         }
         var w = stage.clientWidth;
-        if (x < w * 0.3) { if (rtl) next(); else prev(); }
-        else if (x > w * 0.7) { if (rtl) prev(); else next(); }
-        else overlay.classList.toggle('overlay--chrome-off');
+        // 左下・右下の隅は何ページか送る（T283。右綴じなら左が先）
+        var corner = y > stage.clientHeight * 0.8;
+        var n = readerJumpPages();
+        // めくる範囲は左右の端（設定。既定 20%。T283）
+        var zone = readerTapZone();
+        if (x < w * zone) {
+          if (corner) jump(rtl ? n : -n);
+          else if (rtl) next(); else prev();
+        } else if (x > w * (1 - zone)) {
+          if (corner) jump(rtl ? -n : n);
+          else if (rtl) prev(); else next();
+        } else setChrome(true);
       },
     });
     function onKey(e) {
@@ -2326,7 +2961,7 @@
       else if (e.key === 'PageUp') prev();
       else if (e.key === 'f' && fsBtn) toggleFs();
       else if (e.key === 'Escape') {
-        if (!strip.hidden) closeStrip();
+        if (!overlay.classList.contains('overlay--chrome-off')) setChrome(false);
         else if (!fsElement()) closeOverlay(); // 全画面の間の Esc はブラウザが全画面を終わるだけにする
       }
     }
@@ -2335,11 +2970,17 @@
     window.addEventListener('resize', onResize);
     current.cleanup = function () {
       alive = false;
+      stopCurl();
+      stage.removeEventListener('touchstart', dragStart);
+      stage.removeEventListener('touchmove', dragMove);
+      stage.removeEventListener('touchend', dragEnd);
+      stage.removeEventListener('touchcancel', dragEnd);
       detach();
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       clearTimeout(saveTimer);
       bottom.remove();
+      pos.remove();
       strip.remove();
       closeBig.remove();
       document.removeEventListener('fullscreenchange', renderFs);
@@ -2385,7 +3026,7 @@
         h.onSwipe(dx > 0 ? 'right' : 'left');
       } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - st < 400) {
         var r = target.getBoundingClientRect();
-        h.onTap(p.clientX - r.left);
+        h.onTap(p.clientX - r.left, p.clientY - r.top);
       }
     }
     var touch = 'ontouchstart' in window;
@@ -2503,6 +3144,23 @@
 
   // ─── 始める ─────────────────────────────────────────────
   WC.applyI18n();
+  applyThumbSize();
+  // 開いたときの画面（設定。T283）。既定はファイル（ソースの一覧）
+  (function () {
+    var start = startScreen();
+    if (start === 'video' || start === 'manga') {
+      state.mode = start;
+      return;
+    }
+    if (start !== 'last') return;
+    try {
+      var last = JSON.parse(store('lastPlace') || 'null');
+      if (last && ['files', 'video', 'manga'].indexOf(last.mode) >= 0) state.mode = last.mode;
+      if (last && last.files && last.files.lib) {
+        state.files = { lib: last.files.lib, libName: last.files.libName || '', path: last.files.path || '', crumbs: last.files.crumbs || [] };
+      }
+    } catch (e) { /* 覚えたものが読めなければ、ふだんどおりソースの一覧から */ }
+  })();
   loadBookmarks();
   loadHistory();
   api('/api/config').then(function (c) { state.config = c; }).catch(function () {}).finally(function () {

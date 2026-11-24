@@ -507,14 +507,14 @@ body.bm-dragging, body.bm-dragging * { cursor: grabbing !important; }
   background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
   transition: opacity 0.2s;
 }
-.overlay--video .overlay__bar { position: relative; background: #000; }
 .overlay__title { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 /* 書庫は真ん中の閉じるボタンにファイル名を出すので、左上の閉じるボタンとタイトルは出さない（タイトルは右寄せの場所取りに残す） */
 .overlay--reader #ov-close { display: none; }
 .overlay--reader .overlay__title { visibility: hidden; }
 .reader-close {
   position: absolute;
-  top: 44%;
+  /* 下にページの一覧が出るので、上の方に置く（T283） */
+  top: 18%;
   left: 50%;
   z-index: 3;
   transform: translate(-50%, -50%);
@@ -543,12 +543,8 @@ body.bm-dragging, body.bm-dragging * { cursor: grabbing !important; }
 }
 .reader-close__where:empty { display: none; }
 .overlay--chrome-off .reader-close { opacity: 0; pointer-events: none; }
-/* 動画も真ん中の閉じるボタンにファイル名を出すので、左上の閉じるボタンとタイトルは出さない（T249）。
-   閉じるボタンは画面を押したときだけ出す（マウスを動かして操作部が出ただけでは出さない） */
-.overlay--video #ov-close { display: none; }
-.overlay--video .overlay__title { visibility: hidden; }
-.overlay--video .reader-close { display: none; }
-.overlay--video.overlay--close-on .reader-close { display: flex; }
+/* 動画は閉じるボタン・ファイル名・詳細のボタンをプレーヤーの上の帯（.player-top）に 1 行で出すので、外側の帯は出さない（T283） */
+.overlay--video .overlay__bar { display: none; }
 .overlay__tools { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
 .overlay .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
 .tool {
@@ -561,9 +557,12 @@ body.bm-dragging, body.bm-dragging * { cursor: grabbing !important; }
   white-space: nowrap;
   cursor: pointer;
 }
-.overlay--chrome-off .overlay__bar, .overlay--chrome-off .reader-bar, .overlay--chrome-off .player-bar { opacity: 0; pointer-events: none; }
+.overlay--chrome-off .overlay__bar, .overlay--chrome-off .reader-bar, .overlay--chrome-off .player-bar,
+.overlay--chrome-off .player-top, .overlay--chrome-off .player-center { opacity: 0; pointer-events: none; }
 .overlay--chrome-off .player__screen { cursor: none; }
 .overlay__stage {
+  /* めくる紙（.pages--leaf）を重ねる基準（T283） */
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -619,6 +618,12 @@ html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: non
   white-space: pre;
   pointer-events: none;
 }
+/* 時間の表示（なぞってシーク・← →・ホイール）は、真ん中ではなく下のバーの少し上に（T283） */
+.player__hint--bar {
+  top: auto;
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+}
 .player-bar {
   position: absolute;
   left: 0;
@@ -634,6 +639,71 @@ html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: non
   transition: opacity 0.2s;
 }
 .player__seek { width: 100%; margin: 0; }
+/* シークバーを掴みやすく（T283。iPhone の標準のつまみは小さく、指で掴みにくかった）。
+   高さを取って押せる範囲を広げ、つまみを大きくする（溝は細いまま） */
+.seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 32px;
+  background: transparent;
+  touch-action: none;
+  cursor: pointer;
+}
+.seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
+.seek::-moz-range-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35);
+}
+.seek::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--accent); }
+/* 上の帯: 左に閉じるボタン、ファイル名と場所（T283） */
+.player-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  padding-top: max(6px, env(safe-area-inset-top));
+  background: rgba(20, 21, 24, 0.82);
+  transition: opacity 0.2s;
+}
+.player-top__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.player-top__info { flex: 0 0 auto; }
+.player-top__name, .player-top__where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-top__name { font-size: 14px; font-weight: 600; color: #fff; }
+.player-top__where { font-size: 11px; color: #b8bec7; }
+.player-top__where:empty { display: none; }
+/* 真ん中の一時停止 / 再生（薄く。T283） */
+.player-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
 .player__row { display: flex; align-items: center; gap: 2px; }
 .player__time { margin-left: 6px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .player__spacer { flex: 1 1 auto; }
@@ -682,21 +752,49 @@ html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: non
   bottom: 0;
   z-index: 3;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  /* 上に枚数（左端）、下にバー（画面の 8 割の幅で真ん中。T283） */
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   padding: 10px 16px;
-  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  /* 画面の下端から少し離す（T283。ユーザーから: 一覧とバーを上へ） */
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
   background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8));
   transition: opacity 0.2s;
 }
-.seek { flex: 1 1 auto; accent-color: var(--accent); }
+.reader-bar .seek { flex: 0 0 auto; width: 80%; align-self: center; }
+/* 枚数はバーの左端の真上（バーと同じ幅に置いて左寄せ） */
+.reader-bar .page-label { align-self: center; width: 80%; text-align: left; }
+/* 操作部を隠している間の今の位置（左下。T283） */
+.page-pos {
+  position: absolute;
+  left: 10px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.page-pos:empty { display: none; }
+.overlay:not(.overlay--chrome-off) .page-pos { display: none; }
+/* 漫画・画像のバーは太く・つまみを大きく（T283。ユーザーから: 押しやすく。動画のバーはそのまま） */
+.reader-bar .seek { height: 44px; }
+.reader-bar .seek::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; }
+.reader-bar .seek::-moz-range-track { height: 10px; border-radius: 5px; }
+.reader-bar .seek::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -10px; }
+.reader-bar .seek::-moz-range-thumb { width: 30px; height: 30px; }
 .page-label { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* ページ一覧（真ん中より少し下に横並び） */
+/* ページ一覧（操作部を出すと、下の帯のすぐ上に横並び。T283） */
 .page-strip {
   position: absolute;
   left: 0;
   right: 0;
-  top: 58%;
+  /* 下の帯（枚数 + バー + 下の余白。高さ約 98px）との間を少し空ける */
+  bottom: calc(110px + env(safe-area-inset-bottom));
   z-index: 4;
   display: flex;
   gap: 8px;
@@ -708,24 +806,37 @@ html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: non
   overscroll-behavior: contain;
   touch-action: pan-x;
 }
+/* 1 ページ: 枠の中に画像、枠の下に番号（T283。大きさは以前の 1.5 倍） */
 .ps {
-  position: relative;
   flex: 0 0 auto;
-  width: 144px;
-  aspect-ratio: 2 / 3;
+  width: 216px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.ps__frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
   border: 2px solid transparent;
   border-radius: 5px;
   background: #222;
-  cursor: pointer;
   overflow: hidden;
 }
 .ps img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ps__n { position: absolute; bottom: 2px; right: 4px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
-.ps--on { border-color: var(--accent); }
+.ps__n { font-size: 12px; color: #d6dae0; font-variant-numeric: tabular-nums; }
+.ps--on .ps__frame { border-color: var(--accent); }
+/* 下のバーで選んでいる先（押すとそのページへ。T283） */
+.ps--target .ps__frame { border-color: #fff; outline: 2px solid var(--accent); outline-offset: -5px; }
 .tool--on { background: rgba(255, 255, 255, 0.22); }
 .tool--icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px 7px; }
-@media (max-width: 560px) { .ps { width: 108px; } }
+@media (max-width: 560px) { .ps { width: 162px; } }
 /* 続きから / 最初から */
 .choice {
   position: fixed;
@@ -833,3 +944,93 @@ html.pseudo-fs, html.pseudo-fs body { overflow: hidden; overscroll-behavior: non
 .login__paste summary { cursor: pointer; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .login__paste[open] summary { margin-bottom: 10px; color: var(--text); }
 .login__paste .login__hint { margin-bottom: 12px; }
+
+/* 履歴の分類（T283） */
+.hist-filter { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.hist-filter__chip {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hist-filter__chip--on { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* 設定（T283） */
+.settings { max-width: 640px; }
+.settings__note { margin: 0 0 12px; font-size: 12px; color: var(--text-2); }
+.settings__group { margin: 18px 0 6px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.settings__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.settings__text { flex: 1 1 auto; min-width: 0; }
+.settings__label { font-size: 14px; }
+.settings__hint { margin-top: 2px; font-size: 12px; color: var(--text-2); }
+.settings__select { flex: 0 0 auto; }
+
+/* ピクチャーインピクチャーの間（T283）: プレーヤーは消さずに見えなくして、下の一覧を触れるようにする
+   （iPhone は <video> を表示から外すと小さな画面も終わることがあるため） */
+.overlay--pip { visibility: hidden; pointer-events: none; }
+.overlay--pip * { pointer-events: none !important; }
+
+/* ダブルタップで送ったときの表示（T283。YouTube のように、押した側を半円に明るくし、▶▶▶ と秒数を出す） */
+.skip-fx {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 38%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.skip-fx--back { left: 0; border-radius: 0 50% 50% 0 / 0 50% 50% 0; }
+.skip-fx--fwd { right: 0; border-radius: 50% 0 0 50% / 50% 0 0 50%; }
+.skip-fx__arrows { display: flex; gap: 2px; font-size: 18px; line-height: 1; }
+.skip-fx--back .skip-fx__arrows { flex-direction: row-reverse; }
+.skip-fx__arrow { opacity: 0.25; }
+.skip-fx--play .skip-fx__arrow { animation: skip-arrow 0.6s ease-out; }
+.skip-fx--play .skip-fx__arrow:nth-child(2) { animation-delay: 0.1s; }
+.skip-fx--play .skip-fx__arrow:nth-child(3) { animation-delay: 0.2s; }
+@keyframes skip-arrow {
+  0% { opacity: 0.25; }
+  40% { opacity: 1; }
+  100% { opacity: 0.25; }
+}
+.skip-fx__label { font-size: 14px; font-weight: 600; text-shadow: 0 0 4px rgba(0, 0, 0, 0.6); }
+
+/* ページをめくるときの動き（T283。設定で止められる）: 紙の角をめくる（形は app.js の pageCurl が clip-path で毎フレーム決める） */
+.curl { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.curl__layer { position: absolute; inset: 0; }
+.curl__shade, .curl__flap { position: absolute; inset: 0; }
+/* めくれた紙の裏（紙の色）。折り目のそばを暗くするグラデーションを上に重ねる */
+.curl__flap { background-color: #ebe6dc; }
+
+/* 一覧のサムネイルの大きさ（T283。設定。中 = 既定の並べ方） */
+html[data-thumbs="s"] .view--video { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+html[data-thumbs="l"] .view--video { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+html[data-thumbs="s"] .view--manga { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+html[data-thumbs="l"] .view--manga { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+html[data-thumbs="s"] .view--files.view--grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+html[data-thumbs="l"] .view--files.view--grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+@media (max-width: 560px) {
+  html[data-thumbs="s"] .view--video { grid-template-columns: repeat(2, 1fr); }
+  html[data-thumbs="l"] .view--video { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  html[data-thumbs="s"] .view--manga { grid-template-columns: repeat(4, 1fr); }
+  html[data-thumbs="l"] .view--manga { grid-template-columns: repeat(2, 1fr); }
+  html[data-thumbs="s"] .view--files.view--grid { grid-template-columns: repeat(4, 1fr); }
+  html[data-thumbs="l"] .view--files.view--grid { grid-template-columns: repeat(2, 1fr); }
+}
