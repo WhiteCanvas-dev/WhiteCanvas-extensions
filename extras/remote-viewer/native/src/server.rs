@@ -982,8 +982,10 @@ async fn image(State(s): State<AppState>, UrlPath(id): UrlPath<String>, Query(q)
     if q.orig.is_none() {
         params["maxEdge"] = json!(s.config().max_edge);
     }
+    // 書庫の中の画像は、縮めずに済むなら中身で受け取る（本体のキャッシュに写さない。T282）
+    params["inline"] = json!(true);
     match s.core.call("app.image.resized", params).await {
-        Ok(v) => files::serve(Path::new(v["path"].as_str().unwrap_or("")), v["mime"].as_str().unwrap_or("application/octet-stream"), &headers, 3600).await,
+        Ok(v) => files::serve_delivered(&v, &headers, 3600).await,
         Err(e) => core_error(e),
     }
 }
@@ -1142,14 +1144,15 @@ async fn archive_page(
         Err(e) => return core_error(e),
     };
     let Some(entry) = pages.get(n) else { return StatusCode::NOT_FOUND.into_response() };
-    let mut params = json!({ "archiveMediaId": id, "entryPath": entry });
+    // 縮めずに済むページは中身で受け取る（本体のキャッシュに原寸の写しを溜めない。T282）
+    let mut params = json!({ "archiveMediaId": id, "entryPath": entry, "inline": true });
     match (q.w, q.orig.is_some()) {
         (Some(w), _) => params["maxEdge"] = json!(w),
         (None, false) => params["maxEdge"] = json!(s.config().max_edge),
         (None, true) => {}
     }
     match s.core.call("app.archive.extractEntry", params).await {
-        Ok(v) => files::serve(Path::new(v["path"].as_str().unwrap_or("")), v["mime"].as_str().unwrap_or("application/octet-stream"), &headers, 3600).await,
+        Ok(v) => files::serve_delivered(&v, &headers, 3600).await,
         Err(e) => core_error(e),
     }
 }

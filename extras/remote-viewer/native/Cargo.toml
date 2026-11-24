@@ -25,6 +25,8 @@ getrandom = "0.3"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 # LAN の IP アドレス（QR に入れる URL を作る）
 if-addrs = "0.13"
+# 本体が中身で返した書庫のページ（extractEntry の data）を戻す（T282）
+base64 = "0.22"
 
 [profile.release]
 opt-level = "s"

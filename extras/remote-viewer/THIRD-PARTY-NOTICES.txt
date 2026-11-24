@@ -3,7 +3,7 @@ remote-viewer — Third-party notices
 
 The executable in this extension includes the following third-party Rust crates. Each is under its own license, shown below.
 
-## Rust crates (68)
+## Rust crates (69)
 
 - argon2 0.5.3 — MIT OR Apache-2.0 — https://github.com/RustCrypto/password-hashes/tree/master/argon2
     license text: [a9040321c371]
@@ -16,6 +16,9 @@ The executable in this extension includes the following third-party Rust crates.
     license text: [6a13bc24a100]
 - axum-core 0.5.6 — MIT — https://github.com/tokio-rs/axum
     license text: [e5c343775a0e]
+- base64 0.22.1 — MIT OR Apache-2.0 — https://github.com/marshallpierce/rust-base64
+    license text: [a60eea817514]
+    license text: [0dd882e53de1]
 - base64ct 1.8.3 — Apache-2.0 OR MIT — https://github.com/RustCrypto/formats
     license text: [a9040321c371]
     license text: [2d1c57bff283]
@@ -435,7 +438,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-[a60eea817514] used by: atomic-waker 1.1.2, cfg-if 1.0.5, form_urlencoded 1.2.2, httparse 1.10.1, mime 0.3.18, percent-encoding 2.3.2, smallvec 1.16.6, socket2 0.6.5
+[a60eea817514] used by: atomic-waker 1.1.2, base64 0.22.1, cfg-if 1.0.5, form_urlencoded 1.2.2, httparse 1.10.1, mime 0.3.18, percent-encoding 2.3.2, smallvec 1.16.6, socket2 0.6.5
 ------------------------------------------------------------------------------
 
                               Apache License
@@ -779,6 +782,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+[0dd882e53de1] used by: base64 0.22.1
+------------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Alice Maz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 [2d1c57bff283] used by: base64ct 1.8.3
