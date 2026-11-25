@@ -88,6 +88,47 @@ function frameTimeSec(index, count, durationSec) {
   return durationSec * ratio;
 }
 
+// ── 選んだ位置（T271） ──────────────────────────────────────────
+// ふだんは長さから決めた等間隔の位置で作る。利用者がビューアーの「選ぶモード」で位置を選び直したら、
+// その位置（秒の一覧）をメディアごとのメタデータに覚え、次からはその位置で作る（「コンタクトシートを再生成」でも保つ）。
+// 置き場はキャッシュ（フレームの置き場）ではなくメタデータ: キャッシュを消しても、選んだ位置は残る
+var TIMES_KEY = 'frame_times';
+var MIN_FRAMES = 1;
+var MAX_FRAMES = 12;
+
+// 位置の一覧を、0 以上の数だけ・昇順・MAX_FRAMES 個までにする。使えるものが無ければ null
+function cleanTimes(list) {
+  if (!Array.isArray(list)) return null;
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var t = Number(list[i]);
+    if (isFinite(t) && t >= 0) out.push(Math.round(t * 1000) / 1000);
+  }
+  out.sort(function (a, b) { return a - b; });
+  if (out.length < MIN_FRAMES) return null;
+  return out.slice(0, MAX_FRAMES);
+}
+
+// 利用者が選んだ位置。選んでいなければ null
+function customTimes(mediaId) {
+  var raw = app.metadata.get(mediaId, TIMES_KEY);
+  if (raw === null || raw === undefined || raw === '') return null;
+  try { return cleanTimes(JSON.parse(raw)); } catch (e) { return null; }
+}
+
+// 等間隔の位置（長さから決める）
+function evenTimes(durationSec) {
+  var count = frameCountForDuration(durationSec);
+  var out = [];
+  for (var i = 0; i < count; i++) out.push(Math.round(frameTimeSec(i, count, durationSec) * 1000) / 1000);
+  return out;
+}
+
+// このメディアのコマの位置（選んだ位置があればそれ、無ければ等間隔）
+function timesFor(mediaId, durationSec) {
+  return customTimes(mediaId) || evenTimes(durationSec);
+}
+
 // 秒数を "H:MM:SS" または "M:SS" 形式に変換する
 function fmtTime(sec) {
   var s = Math.floor(sec);
@@ -125,7 +166,8 @@ function extractOneFrame(mediaId, filePath, seek, vf, outName, outPath) {
 // { useGpu: true } でコアが GPU デコードを自動注入し、失敗時は CPU にフォールバックする
 // 一時停止チェック + フレームごとに進捗を emit する
 // 戻り値: { success: number, paused: boolean }
-function extractFrames(mediaId, filePath, frameDir, count, durationSec) {
+function extractFrames(mediaId, filePath, frameDir, times) {
+  var count = times.length;
   var maxWidth = 480;
   var success = 0;
   // 1 枚も作れなかったときに理由として返す（最後に失敗したフレームの stderr）
@@ -134,7 +176,7 @@ function extractFrames(mediaId, filePath, frameDir, count, durationSec) {
     if (app.contactSheetQueue.isPaused()) {
       return { success: success, paused: true };
     }
-    var seek = frameTimeSec(i, count, durationSec).toFixed(3);
+    var seek = times[i].toFixed(3);
     var outName = ('00' + (i + 1)).slice(-3) + '.webp';
     var outPath = frameDir + '/' + outName;
     // SAR(非正方形ピクセル)を先に解消してから width に合わせてスケール
@@ -152,12 +194,19 @@ function extractFrames(mediaId, filePath, frameDir, count, durationSec) {
 }
 
 // フレームリストを組み立てる（MetadataPanel・skin-cinema への即時送信に使う）
-function buildFrames(mediaId, count, durationSec) {
+// 作り直した回数（起動してから）。コマの URL は作り直しても同じなので、開いたままの右パネルは前の絵を出し続ける。
+// 作り直すたびに URL に印（?v=）を足して、読み直させる（T271。本体は URL の ? から後ろを見ない）
+var _frameVersion = {};
+
+// timestamp は表示用（秒まで）。飛ぶ先は timeSec（選んだ位置は 1 秒より細かい。T271）
+function buildFrames(mediaId, times) {
   var frames = [];
-  for (var i = 0; i < count; i++) {
+  var version = _frameVersion[mediaId] ? '?v=' + _frameVersion[mediaId] : '';
+  for (var i = 0; i < times.length; i++) {
     frames.push({
-      url: 'http://thumb.localhost/media/' + mediaId + '/frame/' + (i + 1),
-      timestamp: fmtTime(frameTimeSec(i, count, durationSec)),
+      url: 'http://thumb.localhost/media/' + mediaId + '/frame/' + (i + 1) + version,
+      timestamp: fmtTime(times[i]),
+      timeSec: times[i],
     });
   }
   return frames;
@@ -191,8 +240,7 @@ function sendContactSheet(mediaId) {
     _durationCache[mediaId] = durationSec;
   }
 
-  var count = frameCountForDuration(durationSec);
-  app.ui.setContactSheet({ mediaId: mediaId, frames: buildFrames(mediaId, count, durationSec) });
+  app.ui.setContactSheet({ mediaId: mediaId, frames: buildFrames(mediaId, timesFor(mediaId, durationSec)) });
 }
 
 // 単一選択のみコンタクトシートを表示。複数・0件はクリア
@@ -276,12 +324,13 @@ app.hooks.register('contact-sheet:generate', function(payload) {
     if (!fileInfo || !fileInfo.path) return { ok: false, code: 'file_not_found', error: app.i18n.t('contactSheet.errorNoPath') };
 
     var durationSec = probeDurationSec(fileInfo.path);
-    var count = frameCountForDuration(durationSec);
+    // 選んだ位置があればその位置で作る（再生成でも保つ。T271）
+    var times = timesFor(mediaId, durationSec);
 
     var frameDirInfo = app.thumb.getFrameDir(mediaId);
     if (!frameDirInfo || !frameDirInfo.path) return { ok: false, error: app.i18n.t('contactSheet.errorNoFrameDir') };
 
-    var result = extractFrames(mediaId, fileInfo.path, frameDirInfo.path, count, durationSec);
+    var result = extractFrames(mediaId, fileInfo.path, frameDirInfo.path, times);
     if (result.paused) return { ok: false, paused: true };
     // 1 枚も作れなかったら失敗にする。以前は成功扱いで終わり、失敗が記録されないまま起動のたびに積み直されていた（T149）
     if (result.success === 0) {
@@ -303,10 +352,64 @@ app.hooks.register('contact-sheet:generated', function(payload) {
   var mediaId = payload.mediaId;
   // 作り直しで長さの記録が変わることがあるので、覚えた長さは捨てて読み直す
   delete _durationCache[mediaId];
+  _frameVersion[mediaId] = (_frameVersion[mediaId] || 0) + 1;
   if (mediaId !== _lastContactMediaId) return;
   sendContactSheet(mediaId);
   renderBadge(mediaId);
 });
+
+// 作り済みのコマの絵（選ぶモードが最初に並べる）。1 枚でも無ければ空を返す（画面が切り出す）
+function frameUrls(mediaId, times) {
+  var urls = [];
+  for (var i = 0; i < times.length; i++) {
+    if (!app.thumb.fileExists(mediaId, ('00' + (i + 1)).slice(-3) + '.webp')) return [];
+  }
+  var frames = buildFrames(mediaId, times);
+  for (var k = 0; k < frames.length; k++) urls.push(frames[k].url);
+  return urls;
+}
+
+// ── ビューアーの「選ぶモード」への口（T271。video-frames:* の決まり。api-reference §2.12） ──
+// 作業用スレッド（workerHooks）でも同じスクリプトが動くので、登録は本体のスレッドだけで行う
+if (!app.runtime.isWorker()) {
+  app.ext.provide('video-frames:contact-sheet.info', function () {
+    return { label: app.i18n.t('contactSheet.extensionName'), min: MIN_FRAMES, max: MAX_FRAMES };
+  });
+
+  // 今の位置。選んでいなければ等間隔の位置（長さは画面が渡す。無ければ記録・ffprobe から）
+  app.ext.provide('video-frames:contact-sheet.get', function (params) {
+    var mediaId = params && params.mediaId;
+    if (!mediaId) throw new Error('mediaId が必要です');
+    var custom = customTimes(mediaId);
+    if (custom) return { times: custom, urls: frameUrls(mediaId, custom), custom: true };
+    var durationSec = Number(params.durationSec) || 0;
+    if (!(durationSec > 0)) {
+      var stored = app.thumb.readFile(mediaId, 'cs_duration.txt');
+      durationSec = stored ? (parseFloat(stored) || 0) : 0;
+    }
+    if (!(durationSec > 0)) {
+      var fileInfo = app.media.getFilePath(mediaId);
+      durationSec = (fileInfo && fileInfo.path) ? probeDurationSec(fileInfo.path) : 0;
+    }
+    var even = durationSec > 0 ? evenTimes(durationSec) : [];
+    return { times: even, urls: frameUrls(mediaId, even), custom: false };
+  });
+
+  // 位置を選び直す。times が null なら等間隔に戻す。覚えたら、その位置で作り直す（キューに積む）
+  app.ext.provide('video-frames:contact-sheet.set', function (params) {
+    var mediaId = params && params.mediaId;
+    if (!mediaId) throw new Error('mediaId が必要です');
+    if (params.times === null || params.times === undefined) {
+      app.metadata.remove(mediaId, TIMES_KEY);
+    } else {
+      var times = cleanTimes(params.times);
+      if (!times) throw new Error('times には 0 以上の秒を ' + MIN_FRAMES + ' 個以上渡してください');
+      app.metadata.set(mediaId, TIMES_KEY, JSON.stringify(times));
+    }
+    app.contactSheetQueue.add(mediaId);
+    return { ok: true };
+  });
+}
 
 // 設定変更（表示位置・on/off）を即座に反映する
 app.settings.onChange(function () {

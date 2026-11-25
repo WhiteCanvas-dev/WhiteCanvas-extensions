@@ -18,6 +18,24 @@ Makes a contact sheet for each video: a row of frames taken from across the vide
 | Click a frame | Shows that frame large in the right panel's preview |
 | Double-click a frame | Opens the viewer and plays from that point |
 
+## Picking the frame positions
+
+Right-click a video → "Set custom thumbnail" → "Pick while playing (thumbnail & contact sheet)" opens the viewer in pick mode. The current frame positions appear on the seek bar as numbered marks.
+Below the video, the current frames are lined up as pictures with their number and time (the yellow-framed one on the left is the thumbnail).
+
+| Action | What happens |
+|---|---|
+| Click a picture | Picks it. The seek bar moves to its position |
+| Move the seek bar, step, or play while it is picked | The picked picture's position and image follow (click it again to release) |
+| Drag a mark | Same as picking a picture and moving it |
+| The "+" at the right | Adds a frame at the current position (up to 12) |
+| The × on a picture | Removes that frame |
+| "Save" | Remembers the positions and rebuilds the contact sheet with them (nothing changes until you press it) |
+| "Revert" | Drops the changes you have not saved |
+| "Back to even spacing" | Drops the positions you picked and rebuilds with the automatic ones |
+
+The positions you picked are kept when you rebuild with "Regenerate contact sheet". You can pick the thumbnail position on the same screen.
+
 ## How to use
 
 To make a contact sheet, right-click a video (or several selected videos) and choose "Regenerate Contact Sheet" (the same item makes it again). To make them automatically for imported videos, turn on "Auto-generate contact sheets" under Settings → General settings → Performance (off by default, because importing many videos keeps it working in the background for a long time). When it is on, a contact sheet is made after a video's thumbnail is made. Contact sheets already made are still shown when it is off.
