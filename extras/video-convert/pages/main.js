@@ -26,6 +26,8 @@
     tab: 'list', // 'list'（変換の候補）| 'excluded'（除外）
     excluded: [], // 除外したもの（plugins/main.js の excludedList）
     exChecked: {},
+    anchorId: null, // Shift+クリックの範囲選択の起点（最後に Shift なしで押した行。T303）
+    exAnchorId: null, // 除外のタブの同じもの
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -892,6 +894,20 @@
       var tr = e.target.closest('tr[data-id]');
       if (!tr) return;
       var id = tr.getAttribute('data-id');
+      // Shift+クリックは起点からの範囲選択（T303。候補の一覧と同じ。付けるだけ・起点は動かさない）。
+      // 描き直すので、チェックボックスでブラウザが押す前の値に戻しても、新しい要素には効かない
+      if (e.shiftKey && state.exAnchorId) {
+        var exIds = state.excluded.map(function (x) { return x.id; });
+        var a = exIds.indexOf(state.exAnchorId);
+        var b = exIds.indexOf(id);
+        if (a >= 0 && b >= 0) {
+          if (e.target.closest('input')) e.preventDefault();
+          for (var i = Math.min(a, b); i <= Math.max(a, b); i++) state.exChecked[exIds[i]] = true;
+          renderExcluded();
+          return;
+        }
+      }
+      state.exAnchorId = id;
       // チェックボックスそのものを押したときは、ブラウザが付け外しした値に合わせる
       var cb = tr.querySelector('input[data-excheck]');
       state.exChecked[id] = e.target === cb ? cb.checked : !state.exChecked[id];
@@ -960,9 +976,36 @@
       wcPage.viewer.saveVolume(pv.volume).catch(function () {});
     });
 
+    // 起点から押した行までにチェックを付ける（T303。ユーザーから）。範囲は画面に並んでいる順で取る（絞り込み・並びのとおり）。
+    // 付けるだけで外さない・起点は動かさない（エクスプローラーと同じ。続けて Shift+クリックすると起点から選び直せる）。
+    // 起点が見えていない（絞り込みで隠れた・行が消えた）ときは false を返し、ふつうのクリックとして扱う
+    function selectRange(fromId, toId) {
+      var trs = Array.prototype.slice.call($('vc-rows').querySelectorAll('tr.vc-row[data-id]'));
+      var ids = trs.map(function (tr) { return tr.getAttribute('data-id'); });
+      var a = ids.indexOf(fromId);
+      var b = ids.indexOf(toId);
+      if (a < 0 || b < 0) return false;
+      var lo = Math.min(a, b);
+      var hi = Math.max(a, b);
+      for (var i = lo; i <= hi; i++) {
+        state.checked[ids[i]] = true;
+        trs[i].classList.add('vc-row--checked');
+        var cb = trs[i].querySelector('input[data-check]');
+        if (cb) cb.checked = true;
+      }
+      updateButtons();
+      return true;
+    }
+    // Shift+クリックで行の文字が選ばれないようにする（範囲選択のときに文字が青く選ばれて見づらい）
+    var noShiftTextSelect = function (e) {
+      if (e.shiftKey && e.target.closest('tr.vc-row') && !e.target.closest('button')) e.preventDefault();
+    };
+    $('vc-rows').addEventListener('mousedown', noShiftTextSelect);
+    $('vc-ex-rows').addEventListener('mousedown', noShiftTextSelect);
     $('vc-rows').addEventListener('change', function (e) {
       var id = e.target.getAttribute && e.target.getAttribute('data-check');
       if (!id) return;
+      state.anchorId = id;
       state.checked[id] = e.target.checked;
       var row = e.target.closest('tr[data-id]');
       if (row) row.classList.toggle('vc-row--checked', e.target.checked);
@@ -985,11 +1028,24 @@
         else if (act === 'verify') reverify(id);
         return;
       }
-      if (e.target.closest('input')) return;
-      // 行のクリックはチェックの付け外し（ユーザーから。詳しい情報は「詳細」で行の下に出す）
       var tr = e.target.closest('tr[data-id]');
       if (!tr) return;
       var id = tr.getAttribute('data-id');
+      // Shift+クリックは起点からの範囲選択（チェックボックスを押したときも。ブラウザが付け外しする前に止める）
+      // 起点そのものを Shift+クリックしたときも範囲（1 行だけ）として付ける（ふつうのクリックとして外さない）
+      if (e.shiftKey && state.anchorId && selectRange(state.anchorId, id)) {
+        var input = e.target.closest('input');
+        if (input) {
+          // 止めると change は来ないが、ブラウザがこのあと押す前の値に戻すので、戻ったあとで付け直す
+          e.preventDefault();
+          setTimeout(function () { input.checked = !!state.checked[id]; }, 0);
+        }
+        return;
+      }
+      // チェックボックスそのものは change で扱う
+      if (e.target.closest('input')) return;
+      // 行のクリックはチェックの付け外し（ユーザーから。詳しい情報は「詳細」で行の下に出す）
+      state.anchorId = id;
       state.checked[id] = !state.checked[id];
       var cb = tr.querySelector('input[data-check]');
       if (cb) cb.checked = state.checked[id];

@@ -20,7 +20,7 @@ The MP4 is made in this extension's cache first. The original file does not chan
 
 1. Press "Convert to MP4" in the icon panel to open the page.
 2. Press "Find videos that cannot be played". Every video that is not in a combination that always plays (MP4 / MOV / WebM × H.264 / VP8 / VP9 / AV1 × AAC / MP3 / Opus / Vorbis / FLAC) is listed. Filter them by Format and State.
-3. Check the videos to convert (click anywhere on a row to check or uncheck it; Details on the row shows its tags, location, rating and the contents before and after the conversion below it) and press Convert at the top. They are converted one at a time. The progress is shown on the row and in the notification center.
+3. Check the videos to convert (click anywhere on a row to check or uncheck it; click a row and then Shift-click another to check every row in between; Details on the row shows its tags, location, rating and the contents before and after the conversion below it) and press Convert at the top. They are converted one at a time. The progress is shown on the row and in the notification center.
 4. When one is done, press Check on the row to play it (the volume follows the viewer settings; click the video to pause, double-click for full screen, scroll the wheel to change the volume). Press Discard to throw the conversion away.
 5. If it looks right, press Replace. After you confirm, the original goes to the trash and the MP4 is put in the same folder.
 
