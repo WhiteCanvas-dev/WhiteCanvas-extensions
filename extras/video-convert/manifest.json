@@ -1,0 +1,310 @@
+{
+  "id": "video-convert",
+  "name": "Video Converter",
+  "nameKey": "videoConvert.manifest.name",
+  "description": "アプリの中で再生できない動画（AVI・FLV・WMV・中身が TS の mp4 など）を見つけて、H.264 + AAC の MP4 に変換します。まずキャッシュに作り、専用の画面で確かめてから元のファイルと置き換えます（元はゴミ箱へ。タグ・評価などはそのまま引き継ぎます）。",
+  "descriptionKey": "videoConvert.manifest.description",
+  "author": "WhiteCanvas Dev",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "type": "plugin",
+  "permissions": [
+    "media:read",
+    "ffmpeg:exec",
+    "thumb:write",
+    "media:replace"
+  ],
+  "entry": "plugins/main.js",
+  "hooks": [
+    "app-started",
+    "media-indexed",
+    "settings-changed",
+    "ffmpeg-job-progress",
+    "ffmpeg-job-done",
+    "video-convert:enqueue",
+    "video-convert:enqueue-batch"
+  ],
+  "provides": [
+    "videoConvert.status",
+    "videoConvert.redetectEncoders",
+    "videoConvert.saveSettings",
+    "videoConvert.scan",
+    "videoConvert.inspect",
+    "videoConvert.list",
+    "videoConvert.markScanned",
+    "videoConvert.enqueue",
+    "videoConvert.cancel",
+    "videoConvert.discard",
+    "videoConvert.replace",
+    "videoConvert.remove",
+    "videoConvert.exclude",
+    "videoConvert.excludedList",
+    "videoConvert.unexclude",
+    "videoConvert.mediaInfo",
+    "videoConvert.saveAs"
+  ],
+  "pages": {
+    "main": {
+      "html": "pages/main.html",
+      "js": "pages/main.js",
+      "css": "pages/main.css"
+    }
+  },
+  "settings": {
+    "quality": {
+      "type": "select",
+      "label": "プリセット",
+      "labelKey": "videoConvert.settings.quality.label",
+      "description": "映像をエンコードし直すときの画質のプリセット。高画質ほどファイルが大きくなります。入れ物を入れ替えるだけで済む動画には効きません。カスタムなら、下の「カスタム:」の値を使います",
+      "descriptionKey": "videoConvert.settings.quality.description",
+      "options": [
+        {
+          "label": "最高画質",
+          "labelKey": "videoConvert.settings.quality.options.best",
+          "value": "best"
+        },
+        {
+          "label": "高画質",
+          "labelKey": "videoConvert.settings.quality.options.high",
+          "value": "high"
+        },
+        {
+          "label": "標準（小さめ）",
+          "labelKey": "videoConvert.settings.quality.options.standard",
+          "value": "standard"
+        },
+        {
+          "label": "カスタム",
+          "labelKey": "videoConvert.settings.quality.options.custom",
+          "value": "custom"
+        }
+      ],
+      "default": "best"
+    },
+    "encoder": {
+      "type": "select",
+      "label": "エンコーダー",
+      "labelKey": "videoConvert.settings.encoder.label",
+      "description": "自動なら、この PC で使えるものから GPU の物（NVIDIA・AMD）→ Windows の物の順に選びます",
+      "descriptionKey": "videoConvert.settings.encoder.description",
+      "options": [
+        {
+          "label": "自動",
+          "labelKey": "videoConvert.settings.encoder.options.auto",
+          "value": "auto"
+        },
+        {
+          "label": "NVIDIA（NVENC）",
+          "labelKey": "videoConvert.settings.encoder.options.nvenc",
+          "value": "h264_nvenc"
+        },
+        {
+          "label": "AMD（AMF）",
+          "labelKey": "videoConvert.settings.encoder.options.amf",
+          "value": "h264_amf"
+        },
+        {
+          "label": "Windows（GPU を使う）",
+          "labelKey": "videoConvert.settings.encoder.options.mfHw",
+          "value": "h264_mf_hw"
+        },
+        {
+          "label": "Windows（CPU）",
+          "labelKey": "videoConvert.settings.encoder.options.mf",
+          "value": "h264_mf"
+        }
+      ],
+      "default": "auto"
+    },
+    "custom_rate": {
+      "type": "select",
+      "label": "カスタム: 決め方",
+      "labelKey": "videoConvert.settings.custom_rate.label",
+      "description": "品質の値で決めるか、映像のビットレートで決めるか",
+      "descriptionKey": "videoConvert.settings.custom_rate.description",
+      "options": [
+        {
+          "label": "品質の値",
+          "labelKey": "videoConvert.settings.custom_rate.options.quality",
+          "value": "quality"
+        },
+        {
+          "label": "ビットレート",
+          "labelKey": "videoConvert.settings.custom_rate.options.bitrate",
+          "value": "bitrate"
+        }
+      ],
+      "default": "quality"
+    },
+    "custom_q_nvenc": {
+      "type": "number",
+      "label": "カスタム: 品質の値（NVIDIA。CQ）",
+      "labelKey": "videoConvert.settings.custom_q_nvenc.label",
+      "description": "0〜51。小さいほど高画質で大きいファイル（最高画質 19・高画質 23・標準 28）",
+      "descriptionKey": "videoConvert.settings.custom_q_nvenc.description",
+      "default": 19,
+      "min": 0,
+      "max": 51,
+      "step": 1
+    },
+    "custom_q_amf": {
+      "type": "number",
+      "label": "カスタム: 品質の値（AMD。QP）",
+      "labelKey": "videoConvert.settings.custom_q_amf.label",
+      "description": "0〜51。小さいほど高画質で大きいファイル（最高画質 18・高画質 22・標準 26）",
+      "descriptionKey": "videoConvert.settings.custom_q_amf.description",
+      "default": 18,
+      "min": 0,
+      "max": 51,
+      "step": 1
+    },
+    "custom_q_mf": {
+      "type": "number",
+      "label": "カスタム: 品質の値（Windows。quality）",
+      "labelKey": "videoConvert.settings.custom_q_mf.label",
+      "description": "1〜100。大きいほど高画質で大きいファイル（最高画質 90・高画質 75・標準 60）",
+      "descriptionKey": "videoConvert.settings.custom_q_mf.description",
+      "default": 90,
+      "min": 1,
+      "max": 100,
+      "step": 1
+    },
+    "custom_bitrate_kbps": {
+      "type": "number",
+      "label": "カスタム: 映像のビットレート（kbps）",
+      "labelKey": "videoConvert.settings.custom_bitrate_kbps.label",
+      "description": "決め方が「ビットレート」のときに使う。100〜200000。動きの多い場面では 1.5 倍まで使う",
+      "descriptionKey": "videoConvert.settings.custom_bitrate_kbps.description",
+      "default": 8000,
+      "min": 100,
+      "max": 200000,
+      "step": 100
+    },
+    "custom_nvenc_preset": {
+      "type": "select",
+      "label": "カスタム: 速度（NVIDIA）",
+      "labelKey": "videoConvert.settings.custom_nvenc_preset.label",
+      "description": "p1 が速く、p7 がよく縮む（同じ画質で小さくなるが遅い）",
+      "descriptionKey": "videoConvert.settings.custom_nvenc_preset.description",
+      "options": [
+        {
+          "label": "p1",
+          "value": "p1"
+        },
+        {
+          "label": "p2",
+          "value": "p2"
+        },
+        {
+          "label": "p3",
+          "value": "p3"
+        },
+        {
+          "label": "p4",
+          "value": "p4"
+        },
+        {
+          "label": "p5",
+          "value": "p5"
+        },
+        {
+          "label": "p6",
+          "value": "p6"
+        },
+        {
+          "label": "p7",
+          "value": "p7"
+        }
+      ],
+      "default": "p6"
+    },
+    "custom_amf_preset": {
+      "type": "select",
+      "label": "カスタム: 速度（AMD）",
+      "labelKey": "videoConvert.settings.custom_amf_preset.label",
+      "options": [
+        {
+          "label": "速さ優先",
+          "labelKey": "videoConvert.settings.custom_amf_preset.options.speed",
+          "value": "speed"
+        },
+        {
+          "label": "中間",
+          "labelKey": "videoConvert.settings.custom_amf_preset.options.balanced",
+          "value": "balanced"
+        },
+        {
+          "label": "画質優先",
+          "labelKey": "videoConvert.settings.custom_amf_preset.options.quality",
+          "value": "quality"
+        }
+      ],
+      "default": "quality"
+    },
+    "custom_audio_kbps": {
+      "type": "number",
+      "label": "カスタム: 音声のビットレート（kbps）",
+      "labelKey": "videoConvert.settings.custom_audio_kbps.label",
+      "description": "音声を AAC にするときの 2ch の値（それより多いチャンネルは 2 倍）。32〜512。そのまま使える音声（AAC・MP3）には効かない",
+      "descriptionKey": "videoConvert.settings.custom_audio_kbps.description",
+      "default": 192,
+      "min": 32,
+      "max": 512,
+      "step": 1
+    },
+    "custom_max_height": {
+      "type": "select",
+      "label": "カスタム: 最大の解像度",
+      "labelKey": "videoConvert.settings.custom_max_height.label",
+      "description": "これより縦が大きい動画は、縦横比を保って縮める（縮めるときは H.264 の動画もエンコードし直す）",
+      "descriptionKey": "videoConvert.settings.custom_max_height.description",
+      "options": [
+        {
+          "label": "元のまま",
+          "labelKey": "videoConvert.settings.custom_max_height.options.none",
+          "value": 0
+        },
+        {
+          "label": "2160p（4K）",
+          "value": 2160
+        },
+        {
+          "label": "1440p",
+          "value": 1440
+        },
+        {
+          "label": "1080p",
+          "value": 1080
+        },
+        {
+          "label": "720p",
+          "value": 720
+        },
+        {
+          "label": "480p",
+          "value": 480
+        }
+      ],
+      "default": 0
+    },
+    "auto_convert": {
+      "type": "boolean",
+      "label": "取り込んだら自動で変換する",
+      "labelKey": "videoConvert.settings.auto_convert.label",
+      "description": "再生できない動画を取り込んだら、変換の待ちに入れます。置き換えは自動ではしません（専用の画面で確かめてから）",
+      "descriptionKey": "videoConvert.settings.auto_convert.description",
+      "default": false
+    }
+  },
+  "locales": {
+    "ja": "locales/ja.json",
+    "en": "locales/en.json"
+  },
+  "group": "tools",
+  "tags": [
+    "video",
+    "convert",
+    "mp4"
+  ],
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"3\" y=\"5\" width=\"12\" height=\"14\" rx=\"2\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M15 10l5-3v10l-5-3\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M7 12h5M10 9.5L12.5 12 10 14.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+}

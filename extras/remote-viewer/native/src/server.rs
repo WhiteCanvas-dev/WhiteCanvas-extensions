@@ -47,19 +47,12 @@ struct Status {
     error: Option<String>,
 }
 
-#[derive(Clone)]
-enum RemuxState {
-    Running,
-    Failed,
-}
-
 pub struct Shared {
     core: Arc<Core>,
     config: RwLock<Config>,
     auth: Mutex<Auth>,
     web_dir: RwLock<Option<PathBuf>>,
     status: Mutex<Status>,
-    remux: Mutex<HashMap<String, RemuxState>>,
     pages: Mutex<HashMap<String, Vec<String>>>,
     secrets_loaded: Mutex<bool>,
     /// パブリックのネットワークの名前と調べた時刻（Windows に聞くのに時間がかかるので 30 秒覚えておく）
@@ -91,7 +84,6 @@ impl App {
                 auth: Mutex::new(Auth::default()),
                 web_dir: RwLock::new(None),
                 status: Mutex::new(Status::default()),
-                remux: Mutex::new(HashMap::new()),
                 pages: Mutex::new(HashMap::new()),
                 secrets_loaded: Mutex::new(false),
                 public_nets: Mutex::new(None),
@@ -994,13 +986,12 @@ fn file_ext(item: &Value) -> String {
     Path::new(item["filename"].as_str().unwrap_or("")).extension().and_then(|e| e.to_str()).unwrap_or("").to_string()
 }
 
-async fn decide_video(s: &Shared, id: &str, item: &Value) -> Result<(Play, Value), CoreError> {
+async fn decide_video(s: &Shared, id: &str, item: &Value) -> Result<Play, CoreError> {
     let info = s.core.call("app.media.playbackInfo", json!({ "mediaId": id })).await?;
-    let play = video::decide(info["actualFormat"].as_str(), info["codec"].as_str(), info["audioCodec"].as_str(), &file_ext(item));
-    Ok((play, info))
+    Ok(video::decide(info["actualFormat"].as_str(), info["codec"].as_str(), info["audioCodec"].as_str(), &file_ext(item)))
 }
 
-/// 動画を再生できるか。入れ替えが要るものは、ここで裏で始めて「準備中」を返す（画面は少し待って聞き直す）
+/// 動画を再生できるか
 async fn api_video(State(s): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
     let Some(item) = s.visible(&id).await else { return error(StatusCode::NOT_FOUND, "notFound") };
     if item["media_type"].as_str() == Some("web_bookmark") {
@@ -1009,46 +1000,13 @@ async fn api_video(State(s): State<AppState>, UrlPath(id): UrlPath<String>) -> R
     if item["media_type"].as_str() != Some("video") {
         return error(StatusCode::NOT_FOUND, "notFound");
     }
-    let (play, info) = match decide_video(&s, &id, &item).await {
+    let play = match decide_video(&s, &id, &item).await {
         Ok(v) => v,
         Err(e) => return core_error(e),
     };
-    let ready = || Json(json!({ "status": "ready", "src": format!("/video/{id}") })).into_response();
     match play {
-        Play::Direct(_) => ready(),
+        Play::Direct(_) => Json(json!({ "status": "ready", "src": format!("/video/{id}") })).into_response(),
         Play::Unsupported(reason) => Json(json!({ "status": "unsupported", "reason": reason })).into_response(),
-        Play::Remux if info["remuxPath"].is_string() => ready(),
-        Play::Remux => {
-            let state = lock(&s.remux).get(&id).cloned();
-            match state {
-                Some(RemuxState::Running) => Json(json!({ "status": "preparing" })).into_response(),
-                Some(RemuxState::Failed) => Json(json!({ "status": "unsupported", "reason": "remuxFailed" })).into_response(),
-                None => {
-                    lock(&s.remux).insert(id.clone(), RemuxState::Running);
-                    let shared = s.clone();
-                    let id2 = id.clone();
-                    tokio::spawn(async move {
-                        // 大きな TS は入れ替えに数分かかることがある
-                        let r = shared
-                            .core
-                            .call_with_timeout("app.media.remux", json!({ "mediaId": id2 }), std::time::Duration::from_secs(3600))
-                            .await;
-                        let mut m = lock(&shared.remux);
-                        match r {
-                            Ok(_) => {
-                                m.remove(&id2);
-                            }
-                            Err(e) => {
-                                // 理由は stderr（本体の devtools のログ）に残す。画面には「再生できません」を出す
-                                eprintln!("[remote-viewer] 入れ替えに失敗 ({id2}): {e}");
-                                m.insert(id2, RemuxState::Failed);
-                            }
-                        }
-                    });
-                    Json(json!({ "status": "preparing" })).into_response()
-                }
-            }
-        }
     }
 }
 
@@ -1057,7 +1015,7 @@ async fn video_file(State(s): State<AppState>, UrlPath(id): UrlPath<String>, hea
     if item["media_type"].as_str() != Some("video") {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let (play, info) = match decide_video(&s, &id, &item).await {
+    let play = match decide_video(&s, &id, &item).await {
         Ok(v) => v,
         Err(e) => return core_error(e),
     };
@@ -1065,10 +1023,6 @@ async fn video_file(State(s): State<AppState>, UrlPath(id): UrlPath<String>, hea
         Play::Direct(mime) => match s.core.call("app.media.getFilePath", json!({ "mediaId": id })).await {
             Ok(v) => files::serve(Path::new(v["path"].as_str().unwrap_or("")), mime, &headers, 0).await,
             Err(e) => core_error(e),
-        },
-        Play::Remux => match info["remuxPath"].as_str() {
-            Some(p) => files::serve(Path::new(p), "video/mp4", &headers, 0).await,
-            None => StatusCode::NOT_FOUND.into_response(),
         },
         Play::Unsupported(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response(),
     }

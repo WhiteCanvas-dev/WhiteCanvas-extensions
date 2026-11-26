@@ -1,0 +1,154 @@
+<div class="vc">
+  <!-- 左: 変換の設定（設定 → Extension の画面と同じ値。変えたらすぐ保存する） -->
+  <aside class="vc-side">
+    <h2 class="vc-side__title" data-i18n="videoConvert.side.title"></h2>
+    <label class="vc-field"><span data-i18n="videoConvert.settings.quality.label"></span>
+      <select id="vc-set-quality"></select>
+    </label>
+    <label class="vc-field"><span data-i18n="videoConvert.settings.encoder.label"></span>
+      <select id="vc-set-encoder"></select>
+    </label>
+    <p class="vc-hint" id="vc-encoder"></p>
+    <button type="button" class="vc-btn vc-btn--small" id="vc-redetect" data-i18n="videoConvert.encoder.redetect"></button>
+
+    <div class="vc-custom" id="vc-custom" hidden>
+      <h3 class="vc-custom__title" id="vc-custom-title"></h3>
+      <label class="vc-field"><span data-i18n="videoConvert.custom.rate"></span>
+        <select id="vc-c-rate">
+          <option value="quality" data-i18n="videoConvert.settings.custom_rate.options.quality"></option>
+          <option value="bitrate" data-i18n="videoConvert.settings.custom_rate.options.bitrate"></option>
+        </select>
+      </label>
+      <label class="vc-field" id="vc-c-quality-wrap"><span data-i18n="videoConvert.custom.quality"></span>
+        <input type="number" id="vc-c-quality" step="1" />
+        <span class="vc-hint" id="vc-c-quality-hint"></span>
+      </label>
+      <label class="vc-field" id="vc-c-bitrate-wrap"><span data-i18n="videoConvert.custom.bitrate"></span>
+        <input type="number" id="vc-c-bitrate" min="100" max="200000" step="100" />
+      </label>
+      <label class="vc-field"><span data-i18n="videoConvert.custom.speed"></span>
+        <select id="vc-c-speed"></select>
+        <span class="vc-hint" id="vc-c-speed-none" data-i18n="videoConvert.custom.speedNone"></span>
+      </label>
+      <label class="vc-field"><span data-i18n="videoConvert.custom.audio"></span>
+        <input type="number" id="vc-c-audio" min="32" max="512" step="1" />
+      </label>
+      <label class="vc-field"><span data-i18n="videoConvert.custom.maxHeight"></span>
+        <select id="vc-c-maxh"></select>
+      </label>
+    </div>
+
+    <label class="vc-check"><input type="checkbox" id="vc-set-auto" /> <span data-i18n="videoConvert.settings.auto_convert.label"></span></label>
+    <p class="vc-saved" id="vc-saved" aria-live="polite"></p>
+  </aside>
+
+  <!-- 右: 一覧 -->
+  <div class="vc-body">
+    <header class="vc-head">
+      <h1 class="vc-title" data-i18n="videoConvert.title"></h1>
+      <p class="vc-lead" data-i18n="videoConvert.lead"></p>
+      <nav class="vc-tabs" role="tablist">
+        <button type="button" class="vc-tab vc-tab--active" role="tab" data-tab="list"><span data-i18n="videoConvert.tab.list"></span> <span class="vc-tab__count" id="vc-count-list"></span></button>
+        <button type="button" class="vc-tab" role="tab" data-tab="excluded"><span data-i18n="videoConvert.tab.excluded"></span> <span class="vc-tab__count" id="vc-count-excluded"></span></button>
+      </nav>
+      <div class="vc-controls" id="vc-controls-list">
+        <button type="button" class="vc-btn vc-btn--primary" id="vc-scan" data-i18n="videoConvert.scan.start"></button>
+        <button type="button" class="vc-btn" id="vc-scan-stop" data-i18n="videoConvert.scan.stop" hidden></button>
+        <span class="vc-sep"></span>
+        <button type="button" class="vc-btn" id="vc-convert" data-i18n="videoConvert.action.convertSelected" disabled></button>
+        <button type="button" class="vc-btn" id="vc-replace" data-i18n="videoConvert.action.replaceSelected" disabled></button>
+        <button type="button" class="vc-btn" id="vc-saveas" data-i18n="videoConvert.action.saveAs" disabled></button>
+        <button type="button" class="vc-btn" id="vc-cancel" data-i18n="videoConvert.action.cancelSelected" disabled></button>
+        <button type="button" class="vc-btn" id="vc-exclude" data-i18n="videoConvert.action.excludeSelected" disabled></button>
+        <span class="vc-sep"></span>
+        <label class="vc-filter"><span data-i18n="videoConvert.filter.format"></span>
+          <select id="vc-filter-format"></select>
+        </label>
+        <label class="vc-filter"><span data-i18n="videoConvert.filter.state"></span>
+          <select id="vc-filter-state"></select>
+        </label>
+      </div>
+      <div class="vc-controls" id="vc-controls-excluded" hidden>
+        <button type="button" class="vc-btn" id="vc-unexclude" data-i18n="videoConvert.action.unexcludeSelected" disabled></button>
+      </div>
+      <div class="vc-status">
+        <span id="vc-status-text"></span>
+      </div>
+    </header>
+    <div class="vc-confirm" id="vc-confirm" role="alertdialog" hidden>
+      <span id="vc-confirm-text"></span>
+      <button type="button" class="vc-btn vc-btn--danger" id="vc-confirm-ok" data-i18n="videoConvert.confirm.ok"></button>
+      <button type="button" class="vc-btn" id="vc-confirm-cancel" data-i18n="videoConvert.confirm.cancel"></button>
+    </div>
+    <div class="vc-loading" id="vc-loading" role="status" aria-live="polite" hidden>
+      <p id="vc-loading-text"></p>
+      <div class="vc-bar"><div class="vc-bar__fill" id="vc-loading-bar"></div></div>
+    </div>
+    <main class="vc-main" id="vc-pane-list">
+      <table class="vc-table" id="vc-table">
+        <thead>
+          <tr>
+            <th class="vc-col-check"><input type="checkbox" id="vc-check-all" /></th>
+            <th class="vc-col-thumb"></th>
+            <th data-i18n="videoConvert.col.file"></th>
+            <th data-i18n="videoConvert.col.before"></th>
+            <th data-i18n="videoConvert.col.after"></th>
+            <th data-i18n="videoConvert.col.size"></th>
+            <th data-i18n="videoConvert.col.state"></th>
+            <th class="vc-col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="vc-rows"></tbody>
+      </table>
+      <p class="vc-empty" id="vc-empty" hidden></p>
+    </main>
+    <main class="vc-main" id="vc-pane-excluded" hidden>
+      <table class="vc-table">
+        <thead>
+          <tr>
+            <th class="vc-col-check"><input type="checkbox" id="vc-ex-check-all" /></th>
+            <th class="vc-col-thumb"></th>
+            <th data-i18n="videoConvert.col.file"></th>
+            <th data-i18n="videoConvert.col.format"></th>
+            <th data-i18n="videoConvert.col.size"></th>
+            <th data-i18n="videoConvert.col.excludedAt"></th>
+            <th class="vc-col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="vc-ex-rows"></tbody>
+      </table>
+      <p class="vc-empty" id="vc-ex-empty" hidden></p>
+    </main>
+  </div>
+
+  <div class="vc-preview" id="vc-saveas-dialog" hidden>
+    <div class="vc-dialog" role="dialog" aria-modal="true">
+      <h3 class="vc-dialog__title" data-i18n="videoConvert.saveAs.title"></h3>
+      <p class="vc-dialog__lead" id="vc-saveas-lead"></p>
+      <input type="text" class="vc-dialog__input" id="vc-saveas-name" spellcheck="false" />
+      <p class="vc-error" id="vc-saveas-error" hidden></p>
+      <div class="vc-preview__actions">
+        <button type="button" class="vc-btn vc-btn--primary" id="vc-saveas-ok" data-i18n="videoConvert.saveAs.ok"></button>
+        <button type="button" class="vc-btn" id="vc-saveas-cancel" data-i18n="videoConvert.confirm.cancel"></button>
+      </div>
+    </div>
+  </div>
+  <div class="vc-preview" id="vc-preview" hidden>
+    <div class="vc-preview__box" role="dialog" aria-modal="true">
+      <div class="vc-preview__head">
+        <span id="vc-preview-title"></span>
+        <button type="button" class="vc-btn" id="vc-preview-close" data-i18n="videoConvert.preview.close"></button>
+      </div>
+      <div class="vc-preview__stage" id="vc-preview-stage">
+        <video id="vc-preview-video" controls preload="metadata"></video>
+        <div class="vc-preview__volume" id="vc-preview-volume" aria-live="polite" hidden></div>
+      </div>
+      <p class="vc-preview__note" data-i18n="videoConvert.preview.note"></p>
+      <div class="vc-preview__actions">
+        <button type="button" class="vc-btn vc-btn--primary" id="vc-preview-replace" data-i18n="videoConvert.action.replace"></button>
+        <button type="button" class="vc-btn" id="vc-preview-saveas" data-i18n="videoConvert.action.saveAs"></button>
+        <button type="button" class="vc-btn" id="vc-preview-discard" data-i18n="videoConvert.action.discard"></button>
+      </div>
+    </div>
+  </div>
+</div>

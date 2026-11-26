@@ -1756,10 +1756,6 @@
         screen.innerHTML = '';
         if (r.status === 'ready') {
           start(it, r.src, res);
-        } else if (r.status === 'preparing') {
-          screen.appendChild(el('div', 'spinner'));
-          screen.appendChild(el('p', 'msg', t('video.preparing')));
-          timer = setTimeout(function () { check(it, token, res); }, 2500);
         } else if (r.status === 'external') {
           var a = el('a', 'btn btn--primary', t('video.external'));
           a.href = r.url;
