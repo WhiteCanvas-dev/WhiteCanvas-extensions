@@ -189,22 +189,16 @@ function plan(sum, cfg) {
 
 // ── エンコーダー ──────────────────────────────────────────────────
 // PC で使えるものを、実際に少しエンコードして確かめる（入っていても GPU やドライバーが無ければ失敗する）。結果は覚えておく
+// 試し方は本体が持つ（app.ffmpeg.h264Encoders。Remote Viewer と同じ。T241）。本体が覚えておくので 2 回目からはすぐ返る
 function detectEncoders(force) {
-  var saved = load('encoders', null);
-  if (saved && !force) return saved;
-  var ok = [];
-  ENCODERS.forEach(function (name) {
-    var args = ['-hide_banner', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=10:duration=0.5']
-      .concat(encoderArgs(name, encodeConfig('standard')))
-      .concat(['-frames:v', '5', '-f', 'null', '-']);
-    try {
-      var r = app.ffmpeg.exec(args, { timeout_ms: 20000 });
-      if (r && r.exit_code === 0 && !/error|failed|Terminating/i.test(r.stderr || '')) ok.push(name);
-    } catch (e) { /* 使えない */ }
-  });
-  saved = { available: ok, checkedAt: new Date().toISOString() };
-  save('encoders', saved);
-  return saved;
+  var found = { available: [], checkedAt: null };
+  try {
+    found = app.ffmpeg.h264Encoders(force ? { force: true } : {}) || found;
+  } catch (e) { /* 試せなければ「使えるものが無い」として扱う */ }
+  return {
+    available: (found.available || []).filter(function (n) { return ENCODERS.indexOf(n) >= 0; }),
+    checkedAt: found.checkedAt || null,
+  };
 }
 
 function chooseEncoder() {

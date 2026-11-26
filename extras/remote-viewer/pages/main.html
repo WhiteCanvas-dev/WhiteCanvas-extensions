@@ -95,6 +95,45 @@
       </label>
     </section>
 
+    <!-- 動画の変換（T241） -->
+    <section class="ms-card">
+      <h2 class="ms-card__title" data-i18n="remoteViewer.section.transcode"></h2>
+      <p class="ms-hint" data-i18n="remoteViewer.transcode.about"></p>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.transcode.target"></span>
+        <select class="ms-input ms-input--select" id="ms-tc-target"><option value="unsupported" data-i18n="remoteViewer.transcode.targetUnsupported"></option><option value="all" data-i18n="remoteViewer.transcode.targetAll"></option></select>
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.transcode.maxHeight"></span>
+        <select class="ms-input ms-input--select" id="ms-tc-height"><option value="0" data-i18n="remoteViewer.transcode.heightOriginal"></option><option value="2160" data-i18n="remoteViewer.transcode.height2160"></option><option value="1440" data-i18n="remoteViewer.transcode.height1440"></option><option value="1080" data-i18n="remoteViewer.transcode.height1080"></option><option value="720" data-i18n="remoteViewer.transcode.height720"></option><option value="480" data-i18n="remoteViewer.transcode.height480"></option></select>
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.transcode.quality"></span>
+          <small class="ms-hint" data-i18n="remoteViewer.transcode.qualityHint"></small>
+        </span>
+        <select class="ms-input ms-input--select" id="ms-tc-quality"><option value="high" data-i18n="remoteViewer.transcode.qualityHigh"></option><option value="standard" data-i18n="remoteViewer.transcode.qualityStandard"></option><option value="low" data-i18n="remoteViewer.transcode.qualityLow"></option></select>
+      </label>
+      <label class="ms-row">
+        <span class="ms-row__label" data-i18n="remoteViewer.transcode.encoder"></span>
+        <select class="ms-input ms-input--select" id="ms-tc-encoder"></select>
+      </label>
+      <div class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.transcode.available"></span>
+          <small class="ms-hint" id="ms-tc-available"></small>
+        </span>
+        <button type="button" class="ms-btn" id="ms-tc-redetect" data-i18n="remoteViewer.transcode.redetect"></button>
+      </div>
+      <label class="ms-row">
+        <span class="ms-row__label">
+          <span data-i18n="remoteViewer.transcode.cacheGb"></span>
+          <small class="ms-hint" data-i18n="remoteViewer.transcode.cacheGbHint"></small>
+        </span>
+        <input type="number" class="ms-input ms-input--short" id="ms-tc-cache" min="1" max="1000" />
+      </label>
+    </section>
+
     <div class="ms-actions">
       <button type="button" class="ms-btn ms-btn--primary" id="ms-save" data-i18n="remoteViewer.save"></button>
       <span class="ms-saved" id="ms-saved" hidden data-i18n="remoteViewer.saved"></span>

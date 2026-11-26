@@ -8,6 +8,8 @@ pub const DEFAULT_PORT: u16 = 38452;
 pub const DEFAULT_MAX_EDGE: u32 = 4096;
 /// ログインの有効期限の既定（最後に使ってから。0 は無期限）
 pub const DEFAULT_SESSION_DAYS: u32 = 30;
+/// 変換した断片（HLS）の合計の上限の既定（GB。T241。ユーザーと決めた）
+pub const DEFAULT_TRANSCODE_CACHE_GB: u32 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -27,6 +29,16 @@ pub struct Config {
     pub library_ids: Vec<String>,
     /// このタグが付いたものは出さない（名前。MCP の除外タグと同じ）
     pub exclude_tags: Vec<String>,
+    /// 動画を PC で変換して配る対象（T241）: "unsupported"（ブラウザで再生できないものだけ。既定）/ "all"（すべて）
+    pub transcode: String,
+    /// 変換したあとの最大の高さ（0 は元のまま）
+    pub transcode_max_height: u32,
+    /// 画質: "high" / "standard" / "low"
+    pub transcode_quality: String,
+    /// エンコーダー: "auto"（使えるものの先頭）か名前（h264_nvenc など）
+    pub transcode_encoder: String,
+    /// 変換した断片の合計の上限（GB）
+    pub transcode_cache_gb: u32,
 }
 
 impl Default for Config {
@@ -40,6 +52,11 @@ impl Default for Config {
             max_edge: DEFAULT_MAX_EDGE,
             library_ids: Vec::new(),
             exclude_tags: Vec::new(),
+            transcode: "unsupported".into(),
+            transcode_max_height: 1080,
+            transcode_quality: "standard".into(),
+            transcode_encoder: "auto".into(),
+            transcode_cache_gb: DEFAULT_TRANSCODE_CACHE_GB,
         }
     }
 }
@@ -54,6 +71,19 @@ impl Config {
         self.session_days = self.session_days.min(3650);
         self.library_ids.retain(|s| !s.trim().is_empty());
         self.exclude_tags = self.exclude_tags.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+        if !matches!(self.transcode.as_str(), "unsupported" | "all") {
+            self.transcode = "unsupported".into();
+        }
+        if !matches!(self.transcode_max_height, 0 | 480 | 720 | 1080 | 1440 | 2160) {
+            self.transcode_max_height = 1080;
+        }
+        if !matches!(self.transcode_quality.as_str(), "high" | "standard" | "low") {
+            self.transcode_quality = "standard".into();
+        }
+        if self.transcode_encoder.trim().is_empty() {
+            self.transcode_encoder = "auto".into();
+        }
+        self.transcode_cache_gb = self.transcode_cache_gb.clamp(1, 1000);
         self
     }
 
@@ -89,6 +119,12 @@ mod tests {
         assert_eq!(c.max_edge, 256);
         assert_eq!(c.session_days, 3650);
         assert_eq!(c.exclude_tags, vec!["a".to_string()]);
+        let t = Config { transcode: "x".into(), transcode_max_height: 999, transcode_quality: "".into(), transcode_cache_gb: 0, ..Config::default() }
+            .normalized();
+        assert_eq!(t.transcode, "unsupported");
+        assert_eq!(t.transcode_max_height, 1080);
+        assert_eq!(t.transcode_quality, "standard");
+        assert_eq!(t.transcode_cache_gb, 1);
     }
 
     #[test]

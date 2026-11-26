@@ -52,6 +52,7 @@
     $('ms-days').value = c.sessionDays;
     $('ms-maxedge').value = c.maxEdge;
     $('ms-exclude').value = (c.excludeTags || []).join(', ');
+    renderTranscode(c);
 
     // 状態
     var badge = $('ms-badge');
@@ -155,6 +156,11 @@
       maxEdge: Number($('ms-maxedge').value),
       libraryIds: ids,
       excludeTags: $('ms-exclude').value.split(/[,、\n]/).map(function (s) { return s.trim(); }).filter(Boolean),
+      transcode: $('ms-tc-target').value,
+      transcodeMaxHeight: Number($('ms-tc-height').value),
+      transcodeQuality: $('ms-tc-quality').value,
+      transcodeEncoder: $('ms-tc-encoder').value,
+      transcodeCacheGb: Number($('ms-tc-cache').value),
     };
   }
 
@@ -189,6 +195,34 @@
     return p;
   }
 
+  var ENCODER_NAMES = ['h264_nvenc', 'h264_amf', 'h264_mf_hw', 'h264_mf'];
+  function encoderLabel(name) {
+    var key = 'remoteViewer.encoder.' + name;
+    var s = t(key);
+    return s === key ? name : s;
+  }
+
+  // 動画の変換（T241）。エンコーダーの一覧は、この PC で使えるもの（本体が試して覚えている）と「自動」
+  function renderTranscode(c) {
+    $('ms-tc-target').value = c.transcode;
+    $('ms-tc-height').value = String(c.transcodeMaxHeight);
+    $('ms-tc-quality').value = c.transcodeQuality;
+    $('ms-tc-cache').value = c.transcodeCacheGb;
+    var avail = (state.encoders && state.encoders.available) || [];
+    var opts = ['auto'].concat(ENCODER_NAMES.filter(function (n) { return avail.indexOf(n) >= 0; }));
+    // 保存してあるエンコーダーが今は使えないときも、選んだままに見せる（自動で使えるものに替わる）
+    if (opts.indexOf(c.transcodeEncoder) < 0) opts.push(c.transcodeEncoder);
+    $('ms-tc-encoder').innerHTML = opts.map(function (n) {
+      var label = n === 'auto' ? t('remoteViewer.transcode.encoderAuto') : encoderLabel(n);
+      if (n !== 'auto' && avail.indexOf(n) < 0) label += ' — ' + t('remoteViewer.transcode.encoderMissing');
+      return '<option value="' + esc(n) + '">' + esc(label) + '</option>';
+    }).join('');
+    $('ms-tc-encoder').value = c.transcodeEncoder;
+    $('ms-tc-available').textContent = avail.length
+      ? avail.map(encoderLabel).join(wcPage.locale === 'en' ? ', ' : '、')
+      : t('remoteViewer.transcode.noEncoder');
+  }
+
   function flashSaved() {
     var el = $('ms-saved');
     el.hidden = false;
@@ -204,6 +238,15 @@
       $(id).addEventListener('change', function () {
         run('remoteViewer.saveConfig', { config: readForm() }).catch(function () {});
       });
+    });
+    // 選ぶ欄もすぐ反映する（数字の欄は「保存して反映する」で）
+    ['ms-tc-target', 'ms-tc-height', 'ms-tc-quality', 'ms-tc-encoder'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        run('remoteViewer.saveConfig', { config: readForm() }).catch(function () {});
+      });
+    });
+    $('ms-tc-redetect').addEventListener('click', function () {
+      run('remoteViewer.redetectEncoders').catch(function () {});
     });
     $('ms-sources').addEventListener('change', function () {
       run('remoteViewer.saveConfig', { config: readForm() }).catch(function () {});

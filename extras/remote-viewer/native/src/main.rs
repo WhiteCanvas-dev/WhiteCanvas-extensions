@@ -15,6 +15,7 @@ mod auth;
 mod config;
 mod core;
 mod files;
+mod hls;
 mod netinfo;
 mod server;
 mod video;

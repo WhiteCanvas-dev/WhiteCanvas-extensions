@@ -70,6 +70,7 @@
   font: inherit;
 }
 .ms-input--short { width: 110px; }
+.ms-input--select { width: 220px; }
 .ms-input:focus { outline: none; border-color: var(--skin-accent); }
 
 .ms-toggle { width: 18px; height: 18px; accent-color: var(--skin-accent); cursor: pointer; }

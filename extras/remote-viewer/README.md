@@ -15,7 +15,7 @@ View your library from a browser on this PC, or on phones, tablets and other PCs
   - Group bookmarks into folders, and put folders inside folders (up to 5 levels). "New folder" creates one at the top level and ＋ on a folder creates one inside it. The pencil renames a folder and × deletes it (its folders and bookmarks move up one level)
   - Press and hold an item (or drag it with a mouse) to pick it up. Drop it on a folder to put it inside, or above / below another item to reorder (folders and bookmarks alike). Drop it on "move to the top level" at the bottom to take it out
 - Search with the same syntax as the app (for example `tag:travel rating:4`). Inside a folder it searches that folder; on the source list it searches the whole library. You can sort too
-- Play videos. Videos whose container or format browsers cannot play (such as TS, AVI and MKV) show "cannot be played". Convert them to MP4 with the Video Converter extension (video-convert) on the PC to play them
+- Play videos. Videos whose container or format browsers cannot play (such as TS, AVI, MKV and HEVC) are converted to H.264 on the PC while they are sent ("Video conversion" in the extension tab). You can seek anywhere, and converted parts are kept, so a second viewing does not convert again. You can also convert every video to the same size and quality. If the PC has no usable H.264 encoder (NVIDIA, AMD, or Windows Media Foundation), they show "cannot be played"
   - Previous / next video (among the videos in the current list) and repeat (off, all, one). With repeat off, playback continues to the end of the list and stops
   - Over the video, scroll left / right with a wheel or touchpad (swipe left / right on a phone) to seek, and up / down to change the volume. On a keyboard, ← / → seek, ↑ / ↓ change the volume and Space plays or pauses
   - On iPhones, swipe up / down to change the volume too (pages cannot change a video's volume there, so the sound goes through Web Audio to turn it down). Full screen on iPhone stretches the player over the whole screen, and swipes still seek and change the volume there (swiping down does not leave full screen). To hide the address bar, open it as a home screen app (see "Use it like an app on iPhone" below)
@@ -71,7 +71,7 @@ The home screen app may not share sign-in with Safari. If the sign-in page appea
 - Traffic on your LAN is not encrypted (no HTTPS). It is meant for your home network. Do not open the port on your router to the internet.
 - Anyone with the QR code (the sign-in URL) can sign in, so do not show it to others. If it leaks, "New QR code" makes the old one stop working.
 - The password is stored as a hash in the OS credential store. Do not reuse a password from another service. After 5 wrong tries in a row, that device cannot sign in for 15 minutes.
-- Videos whose format browsers cannot play (such as HEVC video or AC3 audio) show "cannot be played". There is no re-encoding and no download.
+- Videos the browser cannot play are converted on the PC while you watch, which adds load to the PC (a GPU is used when available). Converted parts are kept up to a limit (10 GB by default), removing the least recently watched first. Downloads are not offered.
 - "Resume where you left off" is one position per archive, shared across devices. The default spread and reading direction follow the app's viewer settings.
 - Not bundled with WhiteCanvas. Install it from "Browse" in the Extensions panel.
 

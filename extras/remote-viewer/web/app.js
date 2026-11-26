@@ -9,6 +9,20 @@
 // 通信はこのサーバーの /api だけ（CSP で自分以外には出られない）。ログインが切れたら /login へ。
 (function () {
   'use strict';
+  // hls.js は変換した動画を PC の Chrome・Edge で見るときだけ要るので、使うときに読み込む（T241）
+  var hlsJsPromise = null;
+  function loadHlsJs() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsJsPromise) return hlsJsPromise;
+    hlsJsPromise = new Promise(function (resolve) {
+      var sc = document.createElement('script');
+      sc.src = '/static/hls.light.min.js';
+      sc.onload = function () { resolve(window.Hls || null); };
+      sc.onerror = function () { hlsJsPromise = null; resolve(null); };
+      document.head.appendChild(sc);
+    });
+    return hlsJsPromise;
+  }
   var t = WC.t;
   var $ = function (id) { return document.getElementById(id); };
   var PAGE = 60;
@@ -1604,6 +1618,7 @@
     var volLocked = null; // iPhone などは音量をページから変えられない（変えても 1 のまま）
     var audioSrc = null; // Web Audio に通しているときの音の入口（MediaElementSource）と音量（GainNode）。T249
     var gain = null;
+    var hlsPlayer = null; // 変換しながら配る動画を hls.js で再生しているとき（T241）
     // ページから音量を変えられるか（<video> の volume が効く・Web Audio に通している）
     function canSetVolume() {
       return !volLocked || !!gain;
@@ -1698,6 +1713,11 @@
       if (vItem) saveVideoProgress(v, vItem);
       vItem = null;
       v.pause();
+      // hls.js を外す（変換の断片を読みに行くのも止まる。PC は 30 秒頼まれなければ変換を止める）
+      if (hlsPlayer) {
+        try { hlsPlayer.destroy(); } catch (e) { /* 外せなくても次へ進む */ }
+        hlsPlayer = null;
+      }
       v.removeAttribute('src');
       v.load();
       v = null;
@@ -1755,7 +1775,7 @@
         if (token !== gen || !current) return;
         screen.innerHTML = '';
         if (r.status === 'ready') {
-          start(it, r.src, res);
+          start(it, r.src, res, !!r.hls);
         } else if (r.status === 'external') {
           var a = el('a', 'btn btn--primary', t('video.external'));
           a.href = r.url;
@@ -1771,7 +1791,7 @@
         if (token === gen && current) screen.appendChild(el('p', 'msg', t('list.error')));
       });
     }
-    function start(it, src, res) {
+    function start(it, src, res, hls) {
       var me = el('video', 'video');
       v = me;
       vItem = it;
@@ -1849,13 +1869,43 @@
           });
         }
       }
-      me.src = src;
+      if (hls) attachHls(me, src);
+      else me.src = src;
       screen.appendChild(me);
       setReady(true);
       renderPlay();
       renderVolume();
       renderTime();
       me.play().catch(function () { /* 自動再生が止められても、再生ボタンで始められる */ });
+    }
+
+    // 変換しながら配る動画（HLS。T241）。iPhone・Android などブラウザが自分で再生できるならそのまま、
+    // できなければ hls.js（Apache-2.0。/static/hls.light.min.js）を読み込んで再生する
+    function attachHls(me, src) {
+      if (me.canPlayType('application/vnd.apple.mpegurl')) {
+        me.src = src;
+        return;
+      }
+      loadHlsJs().then(function (Hls) {
+        if (me !== v) return;
+        if (!Hls || !Hls.isSupported()) {
+          screen.appendChild(el('p', 'msg', t('video.unsupported.hls')));
+          return;
+        }
+        // Worker は blob: から作るので、CSP（script-src 'self'）で止まる。本体の画面の処理で十分軽い
+        hlsPlayer = new Hls({ enableWorker: false, maxBufferLength: 30 });
+        hlsPlayer.on(Hls.Events.ERROR, function (_e, data) {
+          if (!data || !data.fatal || me !== v) return;
+          // 断片が来ない（PC の変換が失敗した）ときは、続けても再生できない
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            screen.appendChild(el('p', 'msg', t('video.transcodeFailed')));
+          } else {
+            try { hlsPlayer.recoverMediaError(); } catch (e) { /* 直せなければそのまま */ }
+          }
+        });
+        hlsPlayer.loadSource(src);
+        hlsPlayer.attachMedia(me);
+      });
     }
 
     function togglePlay() {

@@ -5,7 +5,7 @@
   "description": "ライブラリを、同じ PC や LAN 内のスマホ・タブレット・別の PC のブラウザから見られるようにします。動画サイト風・本棚・ファイラーの 3 つの表示で探し、動画の再生・書庫を漫画のように読む・評価とタグの編集ができます。ログインは QR コードかパスワードです。",
   "descriptionKey": "remoteViewer.manifest.description",
   "author": "WhiteCanvas Dev",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "runtime": "hybrid",
@@ -16,7 +16,9 @@
     "tags:write",
     "archive:read",
     "keychain:read",
-    "keychain:write"
+    "keychain:write",
+    "ffmpeg:exec",
+    "thumb:write"
   ],
   "entry": "plugins/main.js",
   "nativeEntry": {
@@ -31,7 +33,8 @@
     "remoteViewer.setPassword",
     "remoteViewer.clearPassword",
     "remoteViewer.revokeSession",
-    "remoteViewer.revokeAll"
+    "remoteViewer.revokeAll",
+    "remoteViewer.redetectEncoders"
   ],
   "pages": {
     "main": {

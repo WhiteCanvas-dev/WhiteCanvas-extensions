@@ -26,6 +26,7 @@ use crate::auth::{self, Auth};
 use crate::config::Config;
 use crate::core::{Core, CoreError};
 use crate::files;
+use crate::hls::{self, Hls};
 use crate::netinfo;
 use crate::video::{self, Play};
 
@@ -57,6 +58,8 @@ pub struct Shared {
     secrets_loaded: Mutex<bool>,
     /// パブリックのネットワークの名前と調べた時刻（Windows に聞くのに時間がかかるので 30 秒覚えておく）
     public_nets: Mutex<Option<(std::time::Instant, Vec<String>)>>,
+    /// 動画を変換しながら配る（T241）
+    hls: Arc<Hls>,
 }
 
 struct Running {
@@ -77,8 +80,11 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl App {
     pub fn new(core: Arc<Core>) -> Self {
+        let hls = Arc::new(Hls::default());
+        hls.spawn_watchdog(core.clone());
         App {
             shared: Arc::new(Shared {
+                hls,
                 core,
                 config: RwLock::new(Config::default()),
                 auth: Mutex::new(Auth::default()),
@@ -129,6 +135,8 @@ impl App {
             let _ = r.shutdown.send(());
             let _ = r.task.await;
         }
+        // 待ち受けを止めたら、変換も止める（見る人がいない）
+        self.shared.hls.stop_all(&self.shared.core).await;
         let mut s = lock(&self.shared.status);
         s.running = false;
         s.bound_lan = false;
@@ -332,6 +340,7 @@ fn router(shared: AppState) -> Router {
         .route("/thumb/{id}", get(thumb))
         .route("/image/{id}", get(image))
         .route("/video/{id}", get(video_file))
+        .route("/hls/{id}/{file}", get(hls_file))
         .route("/archive/{id}/page/{n}", get(archive_page))
         .route_layer(middleware::from_fn_with_state(shared.clone(), require_session));
     Router::new()
@@ -986,9 +995,11 @@ fn file_ext(item: &Value) -> String {
     Path::new(item["filename"].as_str().unwrap_or("")).extension().and_then(|e| e.to_str()).unwrap_or("").to_string()
 }
 
-async fn decide_video(s: &Shared, id: &str, item: &Value) -> Result<Play, CoreError> {
+/// 再生の仕方と、本体の playbackInfo（長さ・大きさは変換に使う。T241）
+async fn decide_video_info(s: &Shared, id: &str, item: &Value) -> Result<(Play, Value), CoreError> {
     let info = s.core.call("app.media.playbackInfo", json!({ "mediaId": id })).await?;
-    Ok(video::decide(info["actualFormat"].as_str(), info["codec"].as_str(), info["audioCodec"].as_str(), &file_ext(item)))
+    let play = video::decide(info["actualFormat"].as_str(), info["codec"].as_str(), info["audioCodec"].as_str(), &file_ext(item));
+    Ok((play, info))
 }
 
 /// 動画を再生できるか
@@ -1000,13 +1011,65 @@ async fn api_video(State(s): State<AppState>, UrlPath(id): UrlPath<String>) -> R
     if item["media_type"].as_str() != Some("video") {
         return error(StatusCode::NOT_FOUND, "notFound");
     }
-    let play = match decide_video(&s, &id, &item).await {
+    let (play, info) = match decide_video_info(&s, &id, &item).await {
         Ok(v) => v,
         Err(e) => return core_error(e),
     };
+    if transcode_profile(&s, &play, &info).await.is_some() {
+        return Json(json!({ "status": "ready", "src": format!("/hls/{id}/index.m3u8"), "hls": true })).into_response();
+    }
     match play {
         Play::Direct(_) => Json(json!({ "status": "ready", "src": format!("/video/{id}") })).into_response(),
         Play::Unsupported(reason) => Json(json!({ "status": "unsupported", "reason": reason })).into_response(),
+    }
+}
+
+/// 変換して配るなら、その設定（T241）。設定の「変換の対象」がすべてか、ブラウザで再生できないとき。
+/// 使えるエンコーダーが無い・長さが分からない（断片を並べられない）ときは変換しない（今までの動きに戻る）
+async fn transcode_profile(s: &Shared, play: &Play, info: &Value) -> Option<(hls::Profile, hls::Source)> {
+    let cfg = s.config();
+    let wanted = cfg.transcode == "all" || matches!(play, Play::Unsupported(_));
+    if !wanted {
+        return None;
+    }
+    let src = hls::source_from(info)?;
+    let available = hls::available_encoders(&s.core).await;
+    let profile = hls::choose_profile(&cfg, &available)?;
+    Some((profile, src))
+}
+
+/// 変換しながら配る HLS の一覧（`index.m3u8`）と断片（`00012.ts`）
+async fn hls_file(State(s): State<AppState>, UrlPath((id, file)): UrlPath<(String, String)>) -> Response {
+    let Some(item) = s.visible(&id).await else { return StatusCode::NOT_FOUND.into_response() };
+    if item["media_type"].as_str() != Some("video") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let (play, info) = match decide_video_info(&s, &id, &item).await {
+        Ok(v) => v,
+        Err(e) => return core_error(e),
+    };
+    let Some((profile, src)) = transcode_profile(&s, &play, &info).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if file == "index.m3u8" {
+        let mut out = HeaderMap::new();
+        out.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/vnd.apple.mpegurl"));
+        out.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return (out, hls::playlist(src.duration_secs)).into_response();
+    }
+    let Some(n) = hls::parse_segment(&file) else { return StatusCode::NOT_FOUND.into_response() };
+    let input = match s.core.call("app.media.getFilePath", json!({ "mediaId": id })).await {
+        Ok(v) => PathBuf::from(v["path"].as_str().unwrap_or("")),
+        Err(e) => return core_error(e),
+    };
+    match s.hls.segment(&s.core, &s.config(), &id, &input, n, src, &profile).await {
+        Ok(path) => files::serve(&path, "video/mp2t", &HeaderMap::new(), 3600).await,
+        Err(hls::SegError::OutOfRange) => StatusCode::NOT_FOUND.into_response(),
+        Err(hls::SegError::Core(e)) => core_error(e),
+        Err(hls::SegError::Failed(msg)) => {
+            eprintln!("[remote-viewer] 変換できませんでした ({id} の {n}): {msg}");
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
     }
 }
 
@@ -1015,7 +1078,8 @@ async fn video_file(State(s): State<AppState>, UrlPath(id): UrlPath<String>, hea
     if item["media_type"].as_str() != Some("video") {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let play = match decide_video(&s, &id, &item).await {
+    // 「すべて変換する」の設定のときも、再生できるものは元のファイルのまま送る（設定を変える前に開いた画面から頼まれる）
+    let (play, _) = match decide_video_info(&s, &id, &item).await {
         Ok(v) => v,
         Err(e) => return core_error(e),
     };

@@ -20,7 +20,14 @@ var DEFAULTS = {
   maxEdge: 4096,
   libraryIds: [],
   excludeTags: [],
+  // 動画を PC で変換して配る（T241）
+  transcode: 'unsupported',
+  transcodeMaxHeight: 1080,
+  transcodeQuality: 'standard',
+  transcodeEncoder: 'auto',
+  transcodeCacheGb: 10,
 };
+var TRANSCODE_HEIGHTS = [0, 480, 720, 1080, 1440, 2160];
 
 function t(key, params) {
   var s = app.i18n.t(key);
@@ -66,6 +73,14 @@ function sanitize(input) {
   if ('maxEdge' in src) c.maxEdge = int(src.maxEdge, 256, 16384, DEFAULTS.maxEdge);
   if ('libraryIds' in src) c.libraryIds = strings(src.libraryIds);
   if ('excludeTags' in src) c.excludeTags = strings(src.excludeTags);
+  if ('transcode' in src) c.transcode = src.transcode === 'all' ? 'all' : 'unsupported';
+  if ('transcodeMaxHeight' in src) {
+    var h = Math.floor(Number(src.transcodeMaxHeight));
+    c.transcodeMaxHeight = TRANSCODE_HEIGHTS.indexOf(h) >= 0 ? h : DEFAULTS.transcodeMaxHeight;
+  }
+  if ('transcodeQuality' in src) c.transcodeQuality = ['high', 'standard', 'low'].indexOf(src.transcodeQuality) >= 0 ? src.transcodeQuality : DEFAULTS.transcodeQuality;
+  if ('transcodeEncoder' in src) c.transcodeEncoder = typeof src.transcodeEncoder === 'string' && src.transcodeEncoder ? src.transcodeEncoder : 'auto';
+  if ('transcodeCacheGb' in src) c.transcodeCacheGb = int(src.transcodeCacheGb, 1, 1000, DEFAULTS.transcodeCacheGb);
   return c;
 }
 
@@ -107,6 +122,15 @@ app.hooks.register('app-started', function () {
   }
 });
 
+// この PC で使える H.264 のエンコーダー（本体が試して覚えておく。T241）
+function encoders(force) {
+  try {
+    return app.ffmpeg.h264Encoders(force ? { force: true } : {});
+  } catch (e) {
+    return { available: [], checkedAt: null };
+  }
+}
+
 // 専用タブに出す状態をまとめて返す
 function state() {
   var sources = (app.source.list() || []).map(function (s) {
@@ -118,6 +142,7 @@ function state() {
     auth: native('auth/status'),
     sessions: native('sessions/list'),
     sources: sources,
+    encoders: encoders(false),
   };
 }
 
@@ -154,6 +179,11 @@ app.ext.provide('remoteViewer.clearPassword', function () {
 
 app.ext.provide('remoteViewer.revokeSession', function (params) {
   native('sessions/revoke', { id: params && params.id });
+  return state();
+});
+
+app.ext.provide('remoteViewer.redetectEncoders', function () {
+  encoders(true);
   return state();
 });
 
