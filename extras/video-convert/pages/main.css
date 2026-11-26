@@ -183,6 +183,13 @@
 .vc-state-cell { min-width: 72px; }
 .vc-state { font-weight: 600; }
 .vc-state--converted { color: var(--wc-color-success); }
+/* 変換後の自動の判定（T300） */
+.vc-verify { font-size: 12px; margin-top: 2px; }
+.vc-verify--checking { color: var(--skin-text-secondary); }
+.vc-verify--ok { color: var(--wc-color-success); }
+.vc-verify--warn { color: var(--wc-color-warning); font-weight: 600; }
+.vc-verify__why { display: block; font-weight: 400; }
+.vc-verify__note { margin: 4px 0 6px; }
 .vc-state--failed { color: var(--wc-color-danger); }
 .vc-state--converting, .vc-state--queued { color: var(--skin-accent); }
 /* 詳細（行の下に開く） */

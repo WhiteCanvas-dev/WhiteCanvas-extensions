@@ -11,6 +11,7 @@ The MP4 is made in this extension's cache first. The original file does not chan
 - Finds the videos in your library that cannot be played and lists them
 - Shows what is inside before and after the conversion (container, video, audio, subtitles) side by side
 - Plays the converted file on the page so you can check it
+- Checks each converted file roughly and automatically, and marks odd ones (frames out of order, audio and video lengths that differ, a picture far from the original) as "Needs a look"
 - Replaces the original only for the videos you checked
 - "Convert to MP4" in the right-click menu adds the selected videos to the queue at once
 - Adds imported videos to the queue automatically (a setting; off by default)
@@ -52,7 +53,8 @@ The quality presets use these values for each encoder.
 | High | 23 | 22 | 75 |
 | Standard (smaller) | 28 | 26 | 60 |
 
-- Video: H.264 (8-bit) is kept as it is. Anything else is encoded again.
+- Video: H.264 (8-bit) is kept as it is. Anything else is encoded again. H.264 with B-frames in AVI is also encoded again (copying it as is can put the frames out of order, so it stutters in a browser or in the app).
+- When a conversion finishes, a few short parts are checked automatically (frame order, audio and video lengths, and a picture comparison with the original). A file whose length differs from the original is kept too and marked "⚠ Needs a look" instead of failing (often the original is damaged partway or records a wrong length). If something looks wrong, the list shows "⚠ Needs a look". It is only a rough check, so play it with Preview before replacing (you can still replace it).
 - Audio: AAC and MP3 are kept. Anything else becomes AAC.
 - Subtitles: text subtitles (SRT, ASS and so on) move to MP4 text subtitles. Colors and positions are lost, and the viewer in the app does not show them. Image subtitles cannot go into an MP4 and are lost. Both are shown on the list before you convert.
 - Attachments and data tracks are lost.

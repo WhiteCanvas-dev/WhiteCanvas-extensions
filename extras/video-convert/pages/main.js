@@ -123,8 +123,51 @@
     if (row.state === 'converting' && typeof row.progress === 'number') {
       label += '<div class="vc-muted">' + Math.round(row.progress * 100) + '%' + (row.speed ? ' · ' + Number(row.speed).toFixed(1) + '×' : '') + '</div>';
     }
+    if (row.state === 'converted') label += verifyBadgeHtml(row.verify);
     if (row.error) label += '<div class="vc-error">' + esc(row.error) + '</div>';
     return label;
+  }
+
+  // 変換後の自動の判定（T300）。要確認なら理由を並べ、置き換えの前に「確認」で見てもらう（置き換えは止めない）
+  function verifyBadgeHtml(v) {
+    if (!v) return '';
+    if (v.status === 'checking') return '<div class="vc-verify vc-verify--checking">' + esc(t('videoConvert.verify.checking')) + '</div>';
+    if (v.status === 'ok') return '<div class="vc-verify vc-verify--ok">' + esc(t('videoConvert.verify.ok')) + '</div>';
+    var reasons = (v.reasons || []).map(function (k) { return t('videoConvert.verify.reason.' + k); }).join(' / ');
+    return '<div class="vc-verify vc-verify--warn" title="' + esc(t('videoConvert.verify.warnHint')) + '">' +
+      esc(t('videoConvert.verify.warn')) + (reasons ? '<span class="vc-verify__why">' + esc(reasons) + '</span>' : '') + '</div>';
+  }
+
+  function verifySectionHtml(r) {
+    var v = r.verify;
+    if (r.state !== 'converted') return '';
+    var rows = [];
+    if (!v) {
+      rows.push(kv('videoConvert.verify.result', esc(t('videoConvert.verify.none'))));
+    } else {
+      var result = v.status === 'checking' ? 'videoConvert.verify.checking' : v.status === 'ok' ? 'videoConvert.verify.ok' : 'videoConvert.verify.warn';
+      rows.push(kv('videoConvert.verify.result', esc(t(result))));
+      if (v.order) {
+        rows.push(kv('videoConvert.verify.order', esc(v.order.checked === 0
+          ? t('videoConvert.verify.orderNoB')
+          : t(v.order.bad > 0 ? 'videoConvert.verify.orderBad' : 'videoConvert.verify.orderOk', { bad: v.order.bad, checked: v.order.checked }))));
+      }
+      if (v.length) {
+        rows.push(kv('videoConvert.verify.length', esc(t('videoConvert.verify.lengthDiff', { got: Math.round(v.length.gotMs / 1000), want: Math.round(v.length.wantMs / 1000) }))));
+      }
+      if (v.audioDiffSec !== null && v.audioDiffSec !== undefined) {
+        rows.push(kv('videoConvert.verify.audio', esc(t('videoConvert.verify.audioDiff', { sec: v.audioDiffSec.toFixed(2) }))));
+      }
+      if (v.picture) {
+        rows.push(kv('videoConvert.verify.picture', esc(t('videoConvert.verify.ssim', { mean: v.picture.mean.toFixed(3), min: v.picture.min.toFixed(3), frames: v.picture.frames }))));
+      } else if (v.status !== 'checking') {
+        rows.push(kv('videoConvert.verify.picture', esc(t('videoConvert.verify.pictureNone'))));
+      }
+    }
+    return '<section><h4>' + esc(t('videoConvert.verify.title')) + '</h4><dl>' + rows.join('') + '</dl>' +
+      '<p class="vc-muted vc-verify__note">' + esc(t('videoConvert.verify.note')) + '</p>' +
+      '<button type="button" class="vc-btn vc-btn--small" data-act="verify" data-id="' + esc(r.id) + '"' + hintAttr('videoConvert.action.verify') + '>' + esc(t('videoConvert.action.verify')) + '</button>' +
+      '</section>';
   }
 
   // 変換中のバー（サムネイルの下。ユーザーから。状態の欄では枠からはみ出していた）
@@ -247,6 +290,7 @@
         (r.encoder ? kv('videoConvert.detail.encoder', esc(t('videoConvert.encoder.name.' + r.encoder))) : '') +
         (r.convertedAt ? kv('videoConvert.detail.convertedAt', esc(formatDate(r.convertedAt))) : '') +
         '</dl></section>');
+      parts.push(verifySectionHtml(r));
     } else if (b && p) {
       // まだ変換していない: 変換のしかた
       parts.push('<section><h4>' + esc(t('videoConvert.detail.plan')) + '</h4><dl>' +
@@ -643,6 +687,12 @@
     closePreview();
   }
 
+  // 変換したものを確かめ直す（T300）。結果は 'item' の知らせで届く
+  async function reverify(id) {
+    await wcPage.call('videoConvert.verify', { mediaIds: [id] });
+    await reload();
+  }
+
   async function discard(ids) {
     closePreview();
     await wcPage.call('videoConvert.discard', { mediaIds: ids });
@@ -932,6 +982,7 @@
         else if (act === 'exclude') exclude([id]);
         else if (act === 'detail') toggleDetail(id);
         else if (act === 'saveas') openSaveAs([id]);
+        else if (act === 'verify') reverify(id);
         return;
       }
       if (e.target.closest('input')) return;

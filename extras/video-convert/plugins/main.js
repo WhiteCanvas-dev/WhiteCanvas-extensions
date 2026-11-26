@@ -116,7 +116,8 @@ function summarize(json, filename) {
   streams.forEach(function (s) {
     var disp = s.disposition || {};
     if (s.codec_type === 'video' && !disp.attached_pic) {
-      if (!video) video = { index: s.index, codec: s.codec_name || '', width: s.width || 0, height: s.height || 0, pixFmt: s.pix_fmt || '' };
+      // bFrames: 表示の順がデコードの順と入れ替わるコマ（B フレーム）の深さ。AVI では入れ物を移すと表示の順が崩れることがある（T300）
+      if (!video) video = { index: s.index, codec: s.codec_name || '', width: s.width || 0, height: s.height || 0, pixFmt: s.pix_fmt || '', bFrames: Number(s.has_b_frames) || 0, durationMs: Math.round((Number(s.duration) || 0) * 1000) };
       else others++;
     } else if (s.codec_type === 'audio') {
       audio.push({ index: s.index, codec: s.codec_name || '', channels: s.channels || 0, lang: (s.tags && s.tags.language) || '' });
@@ -158,7 +159,14 @@ function isPlayable(sum, filename) {
 }
 
 // 変換のしかた: 映像は H.264（8 ビット 4:2:0）ならそのまま、ほかはエンコード。音声は AAC / MP3 ならそのまま、ほかは AAC。
-// 字幕は文字のものだけ MP4 の文字の字幕に移す（色・位置は無くなる）。画像の字幕などは無くなる
+// 字幕は文字のものだけ MP4 の文字の字幕に移す（色・位置は無くなる）。画像の字幕などは無くなる。
+// ただし AVI に入った B フレームありの H.264 はエンコードする（T300）: AVI には表示の時刻が無く、昔の Windows のエンコーダーは
+// B フレームの遅れを空のコマで埋めている。そのまま MP4 に移すと表示の時刻がデコードの順で付き、ブラウザではコマの順が入れ替わって
+// ガクガクになった（ffmpeg で見ると H.264 の中の順で並べ直すので気づけない）。B フレームの有無が分からない（以前の版で調べた）ときもエンコードする
+function aviReorderRisk(sum) {
+  return sum.container === 'avi' && !!sum.video && sum.video.codec === 'h264' && !(sum.video.bFrames === 0);
+}
+
 function plan(sum, cfg) {
   var notes = [];
   var video = 'none';
@@ -174,7 +182,9 @@ function plan(sum, cfg) {
       height = Math.floor(cfg.maxHeight / 2) * 2;
       notes.push('shrink');
     }
-    video = h264Playable(sum.video) && !shrink ? 'copy' : 'encode';
+    var reorder = h264Playable(sum.video) && aviReorderRisk(sum);
+    if (reorder && !shrink) notes.push('aviReorder');
+    video = h264Playable(sum.video) && !shrink && !reorder ? 'copy' : 'encode';
   } else {
     notes.push('noVideo');
   }
@@ -455,6 +465,17 @@ app.hooks.register('ffmpeg-job-progress', function (p) {
 });
 
 app.hooks.register('ffmpeg-job-done', function (p) {
+  if (verifying[p.jobId]) {
+    var vid = verifying[p.jobId];
+    delete verifying[p.jobId];
+    var vitem = loadItem(vid);
+    if (!vitem || !vitem.verify) return;
+    var v = vitem.verify;
+    // 比べられなかった（ffmpeg が失敗した）ときは絵の結果なしで決める
+    v.picture = p.ok ? readPictureCheck(vid, v.points || VERIFY_POINTS.length) : null;
+    finishVerify(vitem, v);
+    return;
+  }
   if (!running || p.jobId !== running.jobId) return;
   var id = running.mediaId;
   running = null;
@@ -476,24 +497,186 @@ app.hooks.register('ffmpeg-job-done', function (p) {
   pump();
 });
 
-// 書き出したものを確かめる（映像があり、長さが元とほぼ同じ）。確かめられなければ失敗にする
+// 書き出したものを確かめる（映像があるか）。映像が無ければ失敗にする。
+// 長さが元と合わないものは失敗にせず残し、自動の確認で「要確認（長さ）」にする（T300。ユーザーと決めた）。
+// 元の途中が壊れている・入れ物の記録する長さが不正確なことが多く、変換したものは読めた所までは正しい。見て決めてもらう
+function lengthOf(sum) {
+  // 映像の長さで比べる（入れ物の長さは、音声だけが長いもので映像より長くなる）
+  return sum.video && sum.video.durationMs > 0 ? sum.video.durationMs : sum.durationMs || 0;
+}
+
 function finishConverted(item) {
   try {
     var dir = app.thumb.getFrameDir(item.id).path;
     var sum = summarize(ffprobe(dir + '\\' + OUT_NAME), OUT_NAME);
-    var expected = item.before.durationMs;
-    var diff = Math.abs((sum.durationMs || 0) - expected);
     if (item.before.video && !sum.video) throw new Error(t('videoConvert.error.noVideoOut'));
-    if (expected > 0 && diff > Math.max(2000, expected * 0.02)) {
-      throw new Error(t('videoConvert.error.duration', { got: Math.round(sum.durationMs / 1000), want: Math.round(expected / 1000) }));
-    }
+    var want = lengthOf(item.before);
+    var got = lengthOf(sum);
+    item.lengthMismatch = want > 0 && Math.abs(got - want) > Math.max(2000, want * 0.02) ? { gotMs: got, wantMs: want } : null;
     var outSize = 0;
     try { outSize = Number(app.ffmpeg.exec(['-v', 'error', '-show_entries', 'format=size', '-of', 'csv=p=0', dir + '\\' + OUT_NAME], { binary: 'ffprobe' }).stdout.trim()) || 0; } catch (e) { outSize = 0; }
-    setState(item, 'converted', { progress: null, after: sum, outSize: outSize, error: null, convertedAt: new Date().toISOString() });
+    setState(item, 'converted', { progress: null, after: sum, outSize: outSize, error: null, convertedAt: new Date().toISOString(), verify: null, lengthMismatch: item.lengthMismatch });
+    verify(item);
   } catch (e) {
     app.thumb.removeFile(item.id, OUT_NAME);
     setState(item, 'failed', { progress: null, error: String(e && e.message || e) });
   }
+}
+
+// ── 変換したものを自動で確かめる（T300。ユーザーと決めた）─────────────────────
+// 厳密にはしない。明らかにおかしいものを「要確認」にして、置き換えの前に「確認」で見てもらう（置き換えは止めない）:
+//   1. 表示の順（order）: 5 か所 × 2 秒で、B フレームがあるのに、パケットの表示の時刻がデコードの順のまま一度も前に戻らない
+//      → ブラウザで見るとコマの順が入れ替わってガクガクになる（今回の不具合の形。正しいものは 2 秒で何十回も戻る）
+//   2. 音声の長さ（audio）: 変換後の音声と映像の長さが 1 秒以上違う（音ずれ・途中で切れた）
+//   3. 絵（picture）: 5 か所 × 2 秒を元と変換後で同じ時刻からデコードし、小さな灰色にして SSIM（似ている度合い）で比べる。
+//      平均が 0.85 未満か、1 コマでも 0.5 未満なら崩れ・真っ黒・ずれ。重いので裏で動かす（app.ffmpeg.start）
+// ffmpeg のデコーダーは H.264 の中の順でコマを並べ直すので、1 の壊れ方は 3 では分からない（試して確かめた）
+var VERIFY_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9];
+var VERIFY_SECONDS = 2;
+var SSIM_MEAN_MIN = 0.85;
+var SSIM_FRAME_MIN = 0.5;
+var verifying = {}; // jobId → mediaId（絵の比較の ffmpeg）
+
+function verifyPoints(durationMs) {
+  var d = (durationMs || 0) / 1000;
+  if (d <= VERIFY_SECONDS) return [0];
+  var seen = {};
+  return VERIFY_POINTS.map(function (p) { return Math.max(0, Math.min(d - VERIFY_SECONDS, d * p)); })
+    .filter(function (x) { var k = x.toFixed(2); if (seen[k]) return false; seen[k] = true; return true; });
+}
+
+// 1. 表示の順。B フレームのある窓で、表示の時刻が一度も戻らない窓の数を返す（B フレームのある窓が無ければ 0）
+function checkOrder(path, points) {
+  var bad = 0;
+  var checked = 0;
+  points.forEach(function (at) {
+    var r;
+    try {
+      r = app.ffmpeg.exec(['-v', 'error', '-select_streams', 'v:0', '-read_intervals', at.toFixed(3) + '%+' + VERIFY_SECONDS,
+        '-show_entries', 'packet=pts_time:frame=pict_type', '-of', 'json', path], { binary: 'ffprobe', timeout_ms: 60000 });
+    } catch (e) { return; }
+    if (!r || r.exit_code !== 0) return;
+    var j = {};
+    try { j = JSON.parse(r.stdout || '{}'); } catch (e) { return; }
+    var list = j.packets_and_frames || [];
+    var pts = [];
+    var b = 0;
+    list.forEach(function (x) {
+      if (x.type === 'packet') { var v = Number(x.pts_time); if (isFinite(v)) pts.push(v); }
+      else if (x.pict_type === 'B') b++;
+    });
+    if (b === 0 || pts.length < 2) return;
+    checked++;
+    var back = 0;
+    for (var i = 1; i < pts.length; i++) if (pts[i] < pts[i - 1]) back++;
+    if (back === 0) bad++;
+  });
+  return { bad: bad, checked: checked };
+}
+
+// 2. 音声と映像の長さ
+function checkAudio(path) {
+  try {
+    var r = app.ffmpeg.exec(['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', path], { binary: 'ffprobe', timeout_ms: 60000 });
+    var streams = (JSON.parse(r.stdout || '{}').streams) || [];
+    var v = streams.filter(function (x) { return x.codec_type === 'video'; })[0];
+    var a = streams.filter(function (x) { return x.codec_type === 'audio'; })[0];
+    if (!v || !a) return null;
+    var dv = Number(v.duration);
+    var da = Number(a.duration);
+    if (!isFinite(dv) || !isFinite(da)) return null;
+    return Math.round(Math.abs(dv - da) * 1000) / 1000;
+  } catch (e) {
+    return null;
+  }
+}
+
+// フィルターの中に書くパス（Windows のコロンと区切りを書けるようにする）
+function filterPath(p) {
+  return String(p).replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+}
+function ssimName(k) { return 'verify-ssim-' + k + '.txt'; }
+
+// 3. 絵の比較を裏で始める
+function startPictureCheck(item, points) {
+  var dir = app.thumb.getFrameDir(item.id).path;
+  var out = dir + '\\' + OUT_NAME;
+  var args = ['-hide_banner', '-v', 'error', '-y'];
+  points.forEach(function (at) {
+    args.push('-ss', at.toFixed(3), '-t', String(VERIFY_SECONDS), '-i', item.path);
+    args.push('-ss', at.toFixed(3), '-t', String(VERIFY_SECONDS), '-i', out);
+  });
+  var chains = points.map(function (_, k) {
+    app.thumb.removeFile(item.id, ssimName(k));
+    // 大きさは元と変換後で同じにそろえる（縮めた変換でも比べられるように。縦横比は両方とも同じだけ崩れる）
+    var prep = 'scale=320:240,setsar=1,format=gray,setpts=PTS-STARTPTS';
+    return '[' + (2 * k) + ':v]' + prep + '[s' + k + '];[' + (2 * k + 1) + ':v]' + prep + '[o' + k + '];' +
+      '[s' + k + '][o' + k + "]ssim=stats_file='" + filterPath(dir + '\\' + ssimName(k)) + "'[x" + k + ']';
+  });
+  args.push('-filter_complex', chains.join(';'));
+  points.forEach(function (_, k) { args.push('-map', '[x' + k + ']', '-f', 'null', '-'); });
+  var r = app.ffmpeg.start(args, { limitThreads: true, meta: { mediaId: item.id, verify: true } });
+  verifying[r.jobId] = item.id;
+}
+
+// 絵の比較の結果を読む（窓ごとの stats_file の All:）
+function readPictureCheck(id, count) {
+  var sum = 0;
+  var n = 0;
+  var min = 1;
+  for (var k = 0; k < count; k++) {
+    var txt = app.thumb.readFile(id, ssimName(k));
+    app.thumb.removeFile(id, ssimName(k));
+    if (!txt) continue;
+    String(txt).split(/\r?\n/).forEach(function (line) {
+      var m = /All:([0-9.]+)/.exec(line);
+      if (!m) return;
+      var v = Number(m[1]);
+      if (!isFinite(v)) return;
+      sum += v; n++;
+      if (v < min) min = v;
+    });
+  }
+  return n > 0 ? { mean: Math.round(sum / n * 10000) / 10000, min: Math.round(min * 10000) / 10000, frames: n } : null;
+}
+
+// 変換が終わった 1 本を確かめる。1 と 2 はその場で、3 は裏で（終わったら finishVerify）
+function verify(item) {
+  var dir = app.thumb.getFrameDir(item.id).path;
+  var out = dir + '\\' + OUT_NAME;
+  var points = verifyPoints(item.before.durationMs);
+  var v = { status: 'checking', reasons: [], order: null, audioDiffSec: null, picture: null, points: points.length };
+  try {
+    v.order = checkOrder(out, points);
+    v.audioDiffSec = checkAudio(out);
+  } catch (e) { /* 確かめられなかったものは理由に入れない */ }
+  if (!item.before.video) {
+    finishVerify(item, v);
+    return;
+  }
+  setState(item, 'converted', { verify: v });
+  try {
+    startPictureCheck(item, points);
+  } catch (e) {
+    finishVerify(item, v);
+  }
+}
+
+function finishVerify(item, v) {
+  var reasons = [];
+  var cur0 = loadItem(item.id) || item;
+  v.length = cur0.lengthMismatch || null;
+  if (v.length) reasons.push('length');
+  if (v.order && v.order.bad > 0) reasons.push('order');
+  if (v.audioDiffSec !== null && v.audioDiffSec >= 1) reasons.push('audio');
+  if (v.picture && (v.picture.mean < SSIM_MEAN_MIN || v.picture.min < SSIM_FRAME_MIN)) reasons.push('picture');
+  v.reasons = reasons;
+  v.status = reasons.length > 0 ? 'warn' : 'ok';
+  v.checkedAt = new Date().toISOString();
+  var cur = loadItem(item.id) || item;
+  // 確かめている間に捨てた・置き換えたものは書き換えない
+  if (cur.state !== 'converted') return;
+  setState(cur, 'converted', { verify: v });
 }
 
 function shortError(e) {
@@ -607,6 +790,19 @@ function status() {
 }
 
 app.ext.provide('videoConvert.status', status);
+
+// 変換したものを確かめ直す（T300。画面の「確かめ直す」と回帰）。変換済みのものだけ
+app.ext.provide('videoConvert.verify', function (params) {
+  var ids = (params && params.mediaIds) || [];
+  var started = 0;
+  ids.forEach(function (id) {
+    var item = loadItem(id);
+    if (!item || item.state !== 'converted' || !app.thumb.fileExists(id, OUT_NAME)) return;
+    verify(item);
+    started++;
+  });
+  return { started: started };
+});
 
 // 画面から設定を変える（設定 → Extension の画面と同じ値を保存する）。決めた選択肢以外は断る
 var SETTING_CHOICES = {
