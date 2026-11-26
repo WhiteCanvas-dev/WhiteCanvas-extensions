@@ -1003,7 +1003,13 @@
       if (r && r.state === 'converted') openPreview(r.id);
     });
 
-    wcPage.on('item', function (row) { upsert(row); renderRow(row.id); });
+    wcPage.on('item', function (row) {
+      // 別名で保存したものは隠す（T301）
+      if (row.state === 'savedAs' || row.state === 'replaced') { dropRow(row.id); render(); return; }
+      upsert(row); renderRow(row.id);
+    });
+    // 置き換え・別名で保存が済んだ行は消す（T301）
+    wcPage.on('removed', function (p) { if (p && p.id) { dropRow(p.id); render(); } });
     wcPage.on('progress', function (p) {
       var r = state.byId[p.id];
       if (!r) return;

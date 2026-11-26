@@ -24,7 +24,7 @@ The MP4 is made in this extension's cache first. The original file does not chan
 4. When one is done, press Check on the row to play it (the volume follows the viewer settings; click the video to pause, double-click for full screen, scroll the wheel to change the volume). Press Discard to throw the conversion away.
 5. If it looks right, press Replace. After you confirm, the original goes to the trash and the MP4 is put in the same folder.
 
-To keep the original too, press "Save as" instead of Replace. Enter a name ("original name.mp4" by default) and the converted MP4 is saved in the same folder as the original. The new MP4 is added as a separate item with the original's tags, rating and memo. The original stays on the list as Saved.
+To keep the original too, press "Save as" instead of Replace. Enter a name ("original name.mp4" by default) and the converted MP4 is saved in the same folder as the original. The new MP4 is added as a separate item with the original's tags, rating and memo. Once saved, the row is hidden from the list. The original does not come back as a candidate when you search again.
 
 Press Exclude to move a video you do not want to convert to the Excluded tab. Excluded videos are not listed again when searching or importing. Press Restore on the Excluded tab (or "Include again" at the top for several) to bring them back (asking for "Convert to MP4" from the right-click menu also includes them again).
 
@@ -33,8 +33,9 @@ Press Exclude to move a video you do not want to convert to the Excluded tab. Ex
 | Not converted | Not converted yet |
 | Waiting / Converting | In the queue, or being converted |
 | Converted | The MP4 is in the cache. The original has not been replaced yet |
-| Replaced | The original was replaced |
 | Failed | Could not be converted (the reason is on the row) |
+
+A row disappears from the list as soon as it is replaced. When you replace several at once, you are told how many were replaced and how many were not; the ones not replaced stay on the list with the reason.
 
 ## What replacing does
 

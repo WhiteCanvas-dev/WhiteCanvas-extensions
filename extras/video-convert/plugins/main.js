@@ -360,6 +360,18 @@ function inspect(id, force) {
   return item;
 }
 
+// 一覧と記録から消す（変換したもの（キャッシュ）も）
+function forget(id) {
+  app.thumb.removeFile(id, OUT_NAME);
+  app.storage.remove(itemKey(id));
+  saveList(listIds().filter(function (x) { return x !== id; }));
+}
+
+// 一覧に出さない記録（T301）: 別名で保存したもの。元の動画は残るので、記録は「探しても候補に戻さない」目印として残し、行だけ隠す
+function hiddenItem(item) {
+  return !!item && item.state === 'savedAs';
+}
+
 function addToList(ids) {
   var list = listIds();
   var seen = {};
@@ -730,6 +742,10 @@ function saveAsOne(id, name) {
   try {
     var r = app.media.saveCopyAs(id, dir + '\\' + OUT_NAME, name);
     setState(item, 'savedAs', { error: null, savedAs: { filename: r.filename, mediaId: r.mediaId, at: new Date().toISOString() } });
+    // 行は隠す（T301）。記録は「探しても候補に戻さない」目印として残す。変換したもの（キャッシュ）は要らない
+    app.thumb.removeFile(id, OUT_NAME);
+    saveList(listIds().filter(function (x) { return x !== id; }));
+    notifyPage('removed', { id: id });
     return { id: id, ok: true, filename: r.filename };
   } catch (e) {
     var msg = String(e && e.message || e);
@@ -759,7 +775,10 @@ function replaceOne(id) {
   var dir = app.thumb.getFrameDir(id).path;
   try {
     var r = app.media.replaceFile(id, dir + '\\' + OUT_NAME);
-    setState(item, 'replaced', { error: null, filename: r.filename, replacedAt: new Date().toISOString() });
+    // 済んだらすぐ一覧と記録から消す（T301。ユーザーから。以前は「置き換え済み」で残り、「外す」を押す手間があった）。
+    // 置き換えた MP4 は再生できるので、探しても候補に出ない。元はゴミ箱にある
+    forget(id);
+    notifyPage('removed', { id: id });
     return { id: id, ok: true, filename: r.filename };
   } catch (e) {
     var msg = String(e && e.message || e);
@@ -864,7 +883,7 @@ app.ext.provide('videoConvert.inspect', function (params) {
     if (Object.prototype.hasOwnProperty.call(ex, id)) return;
     try {
       var item = inspect(id, !!(params && params.force));
-      if (item) rows.push(item);
+      if (item && !hiddenItem(item)) rows.push(item);
       else gone.push(id);
     } catch (e) {
       var m = app.media.get(id);
@@ -891,6 +910,9 @@ app.ext.provide('videoConvert.list', function () {
     var item = loadItem(id);
     if (!item) return;
     if (!app.media.get(id)) { app.storage.remove(itemKey(id)); return; }
+    // 以前の版（T301 より前）が残した「置き換え済み」は、もう要らないので消す
+    if (item.state === 'replaced') { app.storage.remove(itemKey(id)); return; }
+    if (hiddenItem(item)) return;
     if (item.before && (item.state === 'candidate' || item.state === 'queued' || item.state === 'failed')) item.plan = plan(item.before, cfg);
     keep.push(id);
     rows.push(item);
@@ -926,8 +948,14 @@ app.ext.provide('videoConvert.discard', function (params) {
 app.ext.provide('videoConvert.replace', function (params) {
   var results = ((params && params.mediaIds) || []).map(replaceOne);
   var ok = results.filter(function (r) { return r.ok; }).length;
-  if (ok > 0) {
-    app.notify.post({ type: 'success', title: t('videoConvert.notify.replacedTitle'), body: t('videoConvert.notify.replacedBody', { count: ok }) });
+  var failed = results.length - ok;
+  // 行は済んだものから消えるので、何件済んで何件断られたかを知らせる（T301。断られた行は理由を付けて残る）
+  if (ok > 0 || failed > 0) {
+    app.notify.post({
+      type: failed > 0 ? 'warning' : 'success',
+      title: t('videoConvert.notify.replacedTitle'),
+      body: failed > 0 ? t('videoConvert.notify.replacedBodyPartly', { count: ok, failed: failed }) : t('videoConvert.notify.replacedBody', { count: ok }),
+    });
   }
   return { results: results };
 });
@@ -1022,8 +1050,13 @@ app.ext.provide('videoConvert.saveAs', function (params) {
     return saveAsOne(id, names[id] || stem + '.mp4');
   });
   var ok = results.filter(function (r) { return r.ok; }).length;
-  if (ok > 0) {
-    app.notify.post({ type: 'success', title: t('videoConvert.notify.savedAsTitle'), body: t('videoConvert.notify.savedAsBody', { count: ok }) });
+  var failed = results.length - ok;
+  if (ok > 0 || failed > 0) {
+    app.notify.post({
+      type: failed > 0 ? 'warning' : 'success',
+      title: t('videoConvert.notify.savedAsTitle'),
+      body: failed > 0 ? t('videoConvert.notify.savedAsBodyPartly', { count: ok, failed: failed }) : t('videoConvert.notify.savedAsBody', { count: ok }),
+    });
   }
   return { results: results };
 });
