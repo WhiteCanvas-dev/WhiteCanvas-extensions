@@ -207,9 +207,6 @@
         return b('cancel', 'videoConvert.action.cancel');
       case 'converted':
         return b('preview', 'videoConvert.action.preview', 'vc-btn--primary') + b('replace', 'videoConvert.action.replace') + b('saveas', 'videoConvert.action.saveAs') + b('discard', 'videoConvert.action.discard') + b('exclude', 'videoConvert.action.exclude');
-      case 'replaced':
-      case 'savedAs':
-        return b('remove', 'videoConvert.action.remove');
       default:
         return '';
     }
@@ -231,7 +228,7 @@
       '<td class="vc-col-thumb"><img loading="lazy" src="' + esc(wcPage.thumbUrl(r.id)) + '" alt="" />' + progressHtml(r) + '</td>' +
       '<td class="vc-file"><div class="vc-name">' + esc(r.filename) + '</div><div class="vc-path" title="' + esc(r.path || '') + '">' + esc(r.path || '') + '</div>' + dur + '</td>' +
       '<td class="vc-streams">' + streamsHtml(r.before, null, false) + '</td>' +
-      '<td class="vc-streams">' + (r.state === 'replaced' ? '<span class="vc-muted">' + esc(r.filename) + '</span>' : r.state === 'savedAs' && r.savedAs ? '<span class="vc-muted">' + esc(t('videoConvert.savedAs.to', { name: r.savedAs.filename })) + '</span>' : streamsHtml(r.before, r.plan, true) + notesHtml(r.plan)) + '</td>' +
+      '<td class="vc-streams">' + streamsHtml(r.before, r.plan, true) + notesHtml(r.plan) + '</td>' +
       '<td class="vc-size">' + formatSize(r.size) + sizeAfter + '</td>' +
       '<td class="vc-state-cell">' + stateHtml(r) + '</td>' +
       '<td class="vc-col-actions"><div class="vc-actions">' + actionsHtml(r) + '</div></td>' +
@@ -334,8 +331,8 @@
       ? info.tags.map(function (x) { return '<span class="vc-chip">' + esc(x) + '</span>'; }).join('')
       : esc(t('videoConvert.detail.noTags'));
     return '<section class="vc-detail__info"><h4>' + esc(t('videoConvert.detail.item')) + '</h4><dl>' +
-      kv('videoConvert.detail.name', esc(info.filename)) +
-      kv('videoConvert.detail.path', esc(info.path || '')) +
+      kv('videoConvert.detail.name', '<button type="button" class="vc-link" data-act="copy-name" data-id="' + esc(r.id) + '"' + hintAttr('videoConvert.detail.copyName') + '>' + esc(info.filename) + '</button>') +
+      kv('videoConvert.detail.path', info.path ? '<button type="button" class="vc-link" data-act="reveal" data-id="' + esc(r.id) + '"' + hintAttr('videoConvert.detail.reveal') + '>' + esc(info.path) + '</button>' : '') +
       kv('videoConvert.detail.size', esc(formatSize(info.size))) +
       (info.durationMs ? kv('videoConvert.detail.duration', esc(formatDuration(info.durationMs))) : '') +
       (info.width ? kv('videoConvert.detail.resolution', esc(info.width + ' × ' + info.height)) : '') +
@@ -360,9 +357,12 @@
   // 件数の行（1 行だけ描き直したときも数え直す。変換の進み具合・終わりは 1 行ずつ届く）
   function updateSummary() {
     if (state.scanning || state.tab !== 'list') return;
+    var rows = visibleRows();
     var counts = {};
-    state.rows.forEach(function (r) { counts[r.state] = (counts[r.state] || 0) + 1; });
-    setStatus(state.rows.length === 0 ? '' : t('videoConvert.summary', {
+    rows.forEach(function (r) { counts[r.state] = (counts[r.state] || 0) + 1; });
+    var filtered = !!(state.filterFormat || state.filterState);
+    setStatus(state.rows.length === 0 ? '' : t(filtered ? 'videoConvert.summaryFiltered' : 'videoConvert.summary', {
+      shown: rows.length,
       total: state.rows.length,
       converted: counts.converted || 0,
       waiting: (counts.queued || 0) + (counts.converting || 0),
@@ -393,7 +393,8 @@
       return '<option value="' + esc(f) + '"' + (f === keep ? ' selected' : '') + '>' + esc(f) + ' (' + formats[f] + ')</option>';
     }).join('');
     var sSel = $('vc-filter-state');
-    var states = ['candidate', 'queued', 'converting', 'converted', 'failed', 'replaced', 'savedAs'];
+    // 置き換え済み・保存済みは一覧からすぐ消える（T301）ので、絞り込みにも出さない（T304）
+    var states = ['candidate', 'queued', 'converting', 'converted', 'failed'];
     sSel.innerHTML = '<option value="">' + esc(t('videoConvert.filter.all')) + '</option>' + states.map(function (s) {
       return '<option value="' + s + '"' + (s === state.filterState ? ' selected' : '') + '>' + esc(t('videoConvert.state.' + s)) + '</option>';
     }).join('');
@@ -771,10 +772,27 @@
     }
   }
 
-  async function removeRows(ids) {
-    await wcPage.call('videoConvert.remove', { mediaIds: ids });
-    ids.forEach(dropRow);
-    render();
+  // 詳細の名前のコピー・場所を開く（T304）。どちらもページからはできないので、コアのページの口に頼む
+  // 済んだことは押した名前の横に少しの間出す（上の件数の欄は、行が描き直されるたびに件数で上書きされて見えない）
+  async function copyName(id, btn) {
+    var info = state.info[id];
+    if (!info) return;
+    try {
+      await wcPage.clipboard.writeText(info.filename);
+      btn.setAttribute('data-copied', t('videoConvert.detail.copied'));
+      clearTimeout(btn._copiedTimer);
+      btn._copiedTimer = setTimeout(function () { btn.removeAttribute('data-copied'); }, 1500);
+    } catch (e) {
+      setStatus(t('videoConvert.detail.copyFailed', { error: String(e && e.message || e) }));
+    }
+  }
+
+  async function reveal(id) {
+    try {
+      await wcPage.revealMedia(id);
+    } catch (e) {
+      setStatus(t('videoConvert.detail.revealFailed', { error: String(e && e.message || e) }));
+    }
   }
 
   // コアのビューアーの設定（音量・刻み。ユーザーから。以前は音量が 100% で、刻みも決まっていなかった）
@@ -862,6 +880,13 @@
 
   // ── イベント ─────────────────────────────────────────────────
   function bind() {
+    // 表の見出しを上のバーのすぐ下に固定する（T304）。上のバーはボタンの折り返し・タブの切り替えで高さが変わるので、測って CSS 変数に入れる
+    var head = document.querySelector('.vc-head');
+    if (head) {
+      var syncHeadHeight = function () { document.documentElement.style.setProperty('--vc-head-h', head.offsetHeight + 'px'); };
+      syncHeadHeight();
+      new ResizeObserver(syncHeadHeight).observe(head);
+    }
     $('vc-scan').addEventListener('click', scan);
     $('vc-scan-stop').addEventListener('click', function () { state.stopRequested = true; });
     $('vc-convert').addEventListener('click', function () { convert(checkedIds(['candidate', 'failed'])); });
@@ -1021,11 +1046,12 @@
         else if (act === 'preview') openPreview(id);
         else if (act === 'replace') replace([id]);
         else if (act === 'discard') discard([id]);
-        else if (act === 'remove') removeRows([id]);
         else if (act === 'exclude') exclude([id]);
         else if (act === 'detail') toggleDetail(id);
         else if (act === 'saveas') openSaveAs([id]);
         else if (act === 'verify') reverify(id);
+        else if (act === 'copy-name') copyName(id, btn);
+        else if (act === 'reveal') reveal(id);
         return;
       }
       var tr = e.target.closest('tr[data-id]');

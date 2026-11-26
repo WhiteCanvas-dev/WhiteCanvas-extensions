@@ -138,7 +138,12 @@
 
 .vc-main { padding: 8px 16px 24px; }
 .vc-table { width: 100%; border-collapse: collapse; }
+/* 見出しは上のバー（.vc-head。折り返しで高さが変わるので JS が --vc-head-h に入れる）のすぐ下に固定する（T304） */
 .vc-table th {
+  position: sticky;
+  top: var(--vc-head-h, 0px);
+  z-index: 1;
+  background: var(--skin-bg-base);
   text-align: left;
   font-weight: 600;
   color: var(--skin-text-secondary);
@@ -152,7 +157,6 @@
 .vc-row:hover td { background: color-mix(in srgb, var(--skin-accent) 6%, transparent); }
 .vc-row--checked td { background: color-mix(in srgb, var(--skin-accent) 14%, transparent); }
 .vc-row--checked:hover td { background: color-mix(in srgb, var(--skin-accent) 18%, transparent); }
-.vc-row--replaced td { opacity: 0.6; }
 .vc-col-check { width: 24px; }
 .vc-col-thumb { width: 72px; }
 .vc-col-thumb img { width: 72px; height: 41px; object-fit: cover; border-radius: 4px; background: var(--skin-bg-surface); display: block; }
@@ -163,6 +167,19 @@
 .vc-col-actions .vc-btn--small { display: block; width: 100%; margin: 0; white-space: nowrap; }
 .vc-file { max-width: 220px; }
 .vc-name { font-weight: 600; word-break: break-all; }
+/* 詳細の名前（押すとコピー）・場所（押すとエクスプローラー）。文字のまま見せ、乗せたら押せると分かるようにする（T304） */
+.vc-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  word-break: break-all;
+  cursor: pointer;
+}
+.vc-link:hover { color: var(--skin-accent); text-decoration: underline; }
+.vc-link[data-copied]::after { content: ' ✓ ' attr(data-copied); color: var(--wc-color-success, var(--skin-accent)); font-weight: 400; text-decoration: none; display: inline-block; margin-left: 4px; }
 .vc-path { color: var(--skin-text-secondary); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .vc-streams { min-width: 140px; }
 .vc-size { white-space: nowrap; }
