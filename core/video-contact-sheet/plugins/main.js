@@ -91,8 +91,11 @@ function frameTimeSec(index, count, durationSec) {
 // ── 選んだ位置（T271） ──────────────────────────────────────────
 // ふだんは長さから決めた等間隔の位置で作る。利用者がビューアーの「選ぶモード」で位置を選び直したら、
 // その位置（秒の一覧）をメディアごとのメタデータに覚え、次からはその位置で作る（「コンタクトシートを再生成」でも保つ）。
-// 置き場はキャッシュ（フレームの置き場）ではなくメタデータ: キャッシュを消しても、選んだ位置は残る
-var TIMES_KEY = 'frame_times';
+// 置き場はキャッシュ（フレームの置き場）ではなくメタデータ: キャッシュを消しても、選んだ位置は残る。
+// キーは _ で始める（本体は _ で始まるキーを内部用として右パネル・Skin の api.media.getExtInfo に出さない）。
+// 0.7.0 までは _ の付かない frame_times で、右パネルに JSON がそのまま出ていた（T305）。起動時に付け替える
+var TIMES_KEY = '_frame_times';
+var LEGACY_TIMES_KEY = 'frame_times';
 var MIN_FRAMES = 1;
 var MAX_FRAMES = 12;
 
@@ -286,6 +289,13 @@ app.hooks.register('thumb-generated', function(payload) {
 // 右クリックメニュー: 動画に「コンタクトシートを再生成」を追加
 // app-started でロケールが確定してから登録する
 app.hooks.register('app-started', function () {
+  // 0.7.0 までのキーで覚えた位置を、新しいキーへ付け替える（T305）。済んでいれば当たる行が無いだけなので、毎回呼んでよい
+  try {
+    var moved = app.metadata.renameAll(LEGACY_TIMES_KEY, TIMES_KEY);
+    if (moved > 0) console.log('[video-contact-sheet] 選んだ位置のキーを付け替えました: ' + moved + ' 件');
+  } catch (e) {
+    console.error('[video-contact-sheet] 選んだ位置のキーを付け替えられませんでした: ' + e.message);
+  }
   app.ui.addContextMenuItem({
     label: app.i18n.t('contactSheet.regenerateLabel'),
     actionHook: 'contact-sheet:enqueue',
