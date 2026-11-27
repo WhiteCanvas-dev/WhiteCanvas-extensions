@@ -73,6 +73,8 @@ WhiteCanvas の公式 Extension と Skin です。
 | [7Z/CB7 アーカイブハンドラ](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-archive-7z) | 7Z・CB7 の中の画像や動画を、展開せずにライブラリで扱う | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-archive-7z/releases/latest) |
 | [RAR/CBR アーカイブハンドラ](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-archive-rar) | RAR・CBR の中の画像や動画を、展開せずにライブラリで扱う | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-archive-rar/releases/latest) |
 | [Duplicate Finder](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-dup-finder) | 中身が同じファイルを探して並べ、残すものを選んで他を削除する | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-dup-finder/releases/latest) |
+| [Remote Viewer](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-remote-viewer) | LAN 内のスマホや別の PC のブラウザから、ライブラリを見る・探す・再生する・漫画のように読む | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-remote-viewer/releases/latest) |
+| [Video Converter](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-video-convert) | アプリで再生できない形式の動画を見つけ、H.264 + AAC の MP4 に変換する | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-video-convert/releases/latest) |
 | [Quick Flag](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-quick-flag) | 星の評価とは別に、ボタン 1 つで「良い / 悪い」の印を付ける | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-quick-flag/releases/latest) |
 | [ニコニコ Adapter](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-niconico.adapter) | ニコニコ動画の URL から、動画情報を取る | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-niconico.adapter/releases/latest) |
 | [Vimeo Adapter](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-vimeo.adapter) | Vimeo の URL から、動画情報を取る | [.wce](https://github.com/WhiteCanvas-dev/WhiteCanvas-ext-vimeo.adapter/releases/latest) |
@@ -100,7 +102,7 @@ WhiteCanvas の公式 Extension と Skin です。
 次の Extension は、処理の一部を実行ファイル（Windows 用）で行います。ソースは `native/` にあります。
 
 - ZIP/CBZ アーカイブハンドラ（実行ファイルは `.wce` の中にだけ入っていて、このリポジトリには置いていません）
-- 7Z/CB7 アーカイブハンドラ・RAR/CBR アーカイブハンドラ・WD Tagger v3（ビルド済みの実行ファイルを、それぞれのリポジトリの `bin/` に置いています。RAR は公式の UnRAR（フリーウェア）を同梱しています）
+- 7Z/CB7 アーカイブハンドラ・RAR/CBR アーカイブハンドラ・WD Tagger v3・Remote Viewer（ビルド済みの実行ファイルを、それぞれのリポジトリの `bin/` に置いています。RAR は公式の UnRAR（フリーウェア）を同梱しています）
 
 ## バージョンと対応する WhiteCanvas
 
