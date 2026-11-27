@@ -1,0 +1,19 @@
+{
+  "id": "archive-pack",
+  "name": "書庫パック",
+  "nameKey": "archivePack.manifest.name",
+  "description": "RAR/CBR と 7Z/CB7 の書庫を読む Extension をまとめて入れます。ZIP/CBZ は WhiteCanvas 本体に入っています。",
+  "descriptionKey": "archivePack.manifest.description",
+  "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
+  "author": "WhiteCanvas Dev",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "type": "bundle",
+  "bundles": [
+    { "file": "bundles/archive-rar.wce" },
+    { "file": "bundles/archive-7z.wce" }
+  ],
+  "group": "archive",
+  "tags": ["archive", "rar", "cbr", "7z", "cb7", "comics", "pack"],
+  "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M21 8v13H3V8\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"1\" y=\"3\" width=\"22\" height=\"5\" rx=\"1\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M9 12h6M9 15h6M9 18h6\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>"
+}

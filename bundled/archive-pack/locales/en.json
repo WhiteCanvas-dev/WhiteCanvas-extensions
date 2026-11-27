@@ -1,0 +1,4 @@
+{
+  "archivePack.manifest.name": "Archive Pack",
+  "archivePack.manifest.description": "Installs the extensions that read RAR/CBR and 7Z/CB7 archives together. ZIP/CBZ is built into WhiteCanvas."
+}
