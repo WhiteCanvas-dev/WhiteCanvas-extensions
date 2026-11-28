@@ -83,19 +83,30 @@ function toVttTime(sec) {
 // 超えたらコアが ffprobe を止めて失敗にする（video-contact-sheet と同じ 30 秒。T142）
 var PROBE_TIMEOUT_MS = 30000;
 
-// ffprobe で動画の長さ（秒）を取得
+// ffprobe で、コマを取れる長さ（秒）を取得する。
+// ファイル全体の長さ（format）ではなく、映像の長さとの短いほうを使う（T312）: 音声が映像より数秒長い動画があり、
+// 全体の長さでコマの位置を決めると、最後のコマを映像の終わりより後ろで取ろうとして失敗していた
+// （ffmpeg は「Cannot allocate memory」で終わり、そのあとの取り直しで先頭から読み進めて時間切れにもなった）
 function probeDuration(filePath) {
   var result = app.ffmpeg.exec(
-    ['-v', 'quiet', '-print_format', 'json', '-show_entries', 'format=duration', filePath],
+    ['-v', 'quiet', '-print_format', 'json', '-select_streams', 'v:0',
+     '-show_entries', 'format=duration:stream=duration', filePath],
     { binary: 'ffprobe', timeout_ms: PROBE_TIMEOUT_MS }
   );
   if (!result || result.exit_code !== 0) return 0;
   try {
     var info = JSON.parse(result.stdout);
-    var d = parseFloat(info.format && info.format.duration);
-    return isNaN(d) ? 0 : d;
+    var whole = parseFloat(info.format && info.format.duration);
+    var stream = info.streams && info.streams[0];
+    var video = parseFloat(stream && stream.duration);
+    if (isNaN(whole) || whole <= 0) return isNaN(video) ? 0 : video;
+    // 映像の長さが書かれていない入れ物（mkv など）は全体の長さを使う
+    return !isNaN(video) && video > 0 && video < whole ? video : whole;
   } catch (e) { return 0; }
 }
+
+// 最後のコマは、映像の終わりにぴったり置くと取れないことがあるので、少し手前にする
+var END_MARGIN_SEC = 1;
 
 // 動画の長さに応じたコマの間隔（秒）。いちばん細かい段階（high）の値
 function baseInterval(durationSec) {
@@ -164,6 +175,11 @@ function generateSprite(mediaId) {
   // sprite.webp が既存 = 再生成。一時フレームを使い回さず最初からやり直す。
   // 初回生成時のみ一時フレームを再利用（一時停止→再開の継続に使う）。
   var isRegeneration = app.thumb.fileExists(mediaId, 'sprite.webp');
+  // 使い回すのは、同じ間隔・同じコマ数で作った一時フレームだけ（T312）。設定の細かさを変えたあとや、長さの決め方が変わったあとに
+  // 前の回のコマを使い回すと、違う位置の絵が混ざる（本番で、半日前の回のコマに続けて作ろうとしていた）
+  var tmpKey = interval + '|' + frameCount;
+  var reuseTmp = !isRegeneration && app.thumb.readFile(mediaId, 'sptmp.key') === tmpKey;
+  app.thumb.writeFile(mediaId, 'sptmp.key', tmpKey);
 
   // 動画尺に応じてタイムアウト（1フレームあたり最大15秒）
   var frameTimeoutMs = 15000;
@@ -187,13 +203,14 @@ function generateSprite(mediaId) {
       return { ok: false, paused: true };
     }
 
-    var seekSec   = i * interval;
+    // 位置は VTT と同じ i * interval。映像の終わりの近くだけ手前に寄せる（T312）
+    var seekSec   = Math.min(i * interval, Math.max(0, durationSec - END_MARGIN_SEC));
     var frameName = 'sptmp_' + pad4(i) + '.webp';
     var framePath = dirInfo.path + '/' + frameName;
     framePaths.push(framePath);
 
     // 再生成時は既存フレームを使わない。初回生成の一時停止再開時のみ使い回す。
-    var existing = !isRegeneration && app.thumb.fileExists(mediaId, 'sptmp_' + pad4(i) + '.webp');
+    var existing = reuseTmp && app.thumb.fileExists(mediaId, 'sptmp_' + pad4(i) + '.webp');
     if (existing) {
       app.event.emit('sprite-video:progress', {
         mediaId:     mediaId,
@@ -212,6 +229,18 @@ function generateSprite(mediaId) {
       // 終了コードが 0 のまま空のファイルだけ残すこともある（目次の壊れた flv で実際にあった）
       if (fr && fr.exit_code === 0 && !app.thumb.fileExists(mediaId, frameName)) {
         fr = { exit_code: -1, stderr: 'フレームを書き出しませんでした' };
+      }
+    }
+    // 最後のコマが取れなければ、1 つ前のコマで埋める（T312）。長さの情報が実際の映像より長い動画は、終わりの近くに絵が無い。
+    // ここで下の「読み進めて飛ぶ」に回すと、長い動画では先頭から終わりまで読むことになり、時間切れになっていた
+    if ((!fr || fr.exit_code !== 0) && !outputSeek && i > 0 && i === frameCount - 1) {
+      var prev = app.ffmpeg.exec(
+        ['-v', 'error', '-y', '-i', framePaths[i - 1], '-q:v', '80', framePath],
+        { timeout_ms: frameTimeoutMs }
+      );
+      if (prev && prev.exit_code === 0 && app.thumb.fileExists(mediaId, frameName)) {
+        console.log('[sprite-video] 最後のコマが取れないので 1 つ前のコマで埋める: ' + fileInfo.path);
+        fr = prev;
       }
     }
     if (!fr || fr.exit_code !== 0) {
