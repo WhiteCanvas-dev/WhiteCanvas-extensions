@@ -4,7 +4,7 @@
   "description": "動画からコンタクトシート（フレーム一覧）を生成する",
   "descriptionKey": "contactSheet.manifest.description",
   "author": "WhiteCanvas Dev",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "media:write", "ffmpeg:exec", "thumb:write", "metadata:write"],
@@ -13,6 +13,7 @@
   "hooks": ["app-started", "thumb-generated", "contact-sheet:generate", "contact-sheet:generated", "contact-sheet:enqueue", "media-deleted", "selection-changed", "media-focused", "settings-changed"],
   "workerHooks": ["contact-sheet:generate"],
   "previewOverlay": { "label": "コンタクトシート", "labelKey": "contactSheet.previewOverlay.label" },
+  "searchFilters": [{ "token": "sheet", "key": "_generated", "match": "exists", "label": "コンタクトシートの有無", "labelKey": "contactSheet.searchFilters.sheet.label" }],
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "settings": {
     "position": {

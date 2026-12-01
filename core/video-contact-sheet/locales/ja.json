@@ -15,5 +15,6 @@
   "contactSheet.settings.position.options.topLeft": "左上",
   "contactSheet.settings.show_badge.label": "生成済みバッジを表示する",
   "contactSheet.settings.show_in_viewer.label": "ビューアーにもバッジを表示する",
-  "contactSheet.manifest.description": "動画からコンタクトシート（フレーム一覧）を生成する"
+  "contactSheet.manifest.description": "動画からコンタクトシート（フレーム一覧）を生成する",
+  "contactSheet.searchFilters.sheet.label": "コンタクトシートの有無"
 }

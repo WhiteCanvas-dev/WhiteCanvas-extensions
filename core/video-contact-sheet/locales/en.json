@@ -15,5 +15,6 @@
   "contactSheet.settings.position.options.topLeft": "Top left",
   "contactSheet.settings.show_badge.label": "Show generated badge",
   "contactSheet.settings.show_in_viewer.label": "Show badge in viewer too",
-  "contactSheet.manifest.description": "Generates a contact sheet (a grid of frames) from videos."
+  "contactSheet.manifest.description": "Generates a contact sheet (a grid of frames) from videos.",
+  "contactSheet.searchFilters.sheet.label": "Contact sheet"
 }
