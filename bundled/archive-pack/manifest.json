@@ -6,7 +6,7 @@
   "descriptionKey": "archivePack.manifest.description",
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "author": "WhiteCanvas Dev",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "0.1.0",
   "type": "bundle",
   "bundles": [
