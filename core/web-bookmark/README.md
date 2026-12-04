@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Web ブックマーク登録
+# Web Bookmarks
 
 The web bookmark extension. Add web pages and online videos to your library from their URL, next to your local files.
 

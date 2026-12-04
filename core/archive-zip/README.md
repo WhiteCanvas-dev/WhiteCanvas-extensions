@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# ZIP/CBZ アーカイブハンドラ
+# ZIP/CBZ Archive Handler
 
 The ZIP/CBZ archive handler. It lets you browse the images and videos inside ZIP and CBZ archives as separate items in your library, without unpacking the archive on disk.
 
