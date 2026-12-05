@@ -2,21 +2,22 @@
   "id": "web-bookmark-pack",
   "name": "Web ブックマークパック",
   "nameKey": "webBookmarkPack.manifest.name",
-  "description": "YouTube・ニコニコ動画・Vimeo・Netflix・Prime Video の作品の情報を Web ブックマークに付ける Adapter をまとめて入れます。",
+  "description": "YouTube・ニコニコ動画・Nアニメ・Vimeo・Netflix・Prime Video の作品の情報を Web ブックマークに付ける Adapter をまとめて入れます。",
   "descriptionKey": "webBookmarkPack.manifest.description",
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "author": "WhiteCanvas Dev",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "0.1.0",
   "type": "bundle",
   "bundles": [
     { "file": "bundles/youtube.adapter.wce" },
     { "file": "bundles/niconico.adapter.wce" },
+    { "file": "bundles/nanime.adapter.wce" },
     { "file": "bundles/vimeo.adapter.wce" },
     { "file": "bundles/netflix.adapter.wce" },
     { "file": "bundles/primevideo.adapter.wce" }
   ],
   "group": "web-bookmark",
-  "tags": ["web-bookmark", "youtube", "niconico", "vimeo", "netflix", "prime-video", "adapter", "pack"],
+  "tags": ["web-bookmark", "youtube", "niconico", "nanime", "vimeo", "netflix", "prime-video", "adapter", "pack"],
   "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M9 8h6M9 11h4\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>"
 }

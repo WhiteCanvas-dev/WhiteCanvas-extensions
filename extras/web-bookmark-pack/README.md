@@ -10,6 +10,7 @@ A pack that installs the adapters for web bookmarks, all at once. With these, a 
 |---|---|
 | YouTube Adapter (`youtube.adapter`) | youtube.com, youtu.be |
 | Niconico Adapter (`niconico.adapter`) | nicovideo.jp, nico.ms |
+| N Anime Adapter (`nanime.adapter`) | title pages on anime.nicovideo.jp |
 | Vimeo Adapter (`vimeo.adapter`) | vimeo.com |
 | Netflix Adapter (`netflix.adapter`) | netflix.com |
 | Prime Video Adapter (`primevideo.adapter`) | primevideo.com, amazon.co.jp / amazon.com video pages |

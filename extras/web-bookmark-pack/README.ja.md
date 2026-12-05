@@ -10,6 +10,7 @@ Web ブックマークの Adapter を、まとめて入れる Pack です。入�
 |---|---|
 | YouTube Adapter（`youtube.adapter`） | youtube.com・youtu.be |
 | ニコニコ Adapter（`niconico.adapter`） | nicovideo.jp・nico.ms |
+| Nアニメ Adapter（`nanime.adapter`） | anime.nicovideo.jp の作品ページ |
 | Vimeo Adapter（`vimeo.adapter`） | vimeo.com |
 | Netflix Adapter（`netflix.adapter`） | netflix.com |
 | Prime Video Adapter（`primevideo.adapter`） | primevideo.com・amazon.co.jp / amazon.com の動画のページ |
