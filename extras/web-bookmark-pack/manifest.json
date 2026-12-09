@@ -6,7 +6,7 @@
   "descriptionKey": "webBookmarkPack.manifest.description",
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "author": "WhiteCanvas Dev",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "minAppVersion": "0.1.0",
   "type": "bundle",
   "bundles": [
