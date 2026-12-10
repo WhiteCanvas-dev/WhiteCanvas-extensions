@@ -256,6 +256,35 @@ function loadAndRender() {
   registerSearchSuggestions();
 }
 
+// folderList() は「直接ファイルを持つフォルダ」しか返さないので、サブフォルダだけを持つ中間のフォルダ
+// （D:\movie\Test のような）を親をたどって補った一覧を返す（検索欄の folder: の候補用。T362。
+// ツリーは buildTree が同じ決まりで補っている）。storagePath は末尾が relPath と一致するので、その手前を接頭辞に使う
+function foldersWithIntermediates(folders) {
+  var seen = {};
+  var out = [];
+  folders.forEach(function (f) {
+    seen[f.libraryId + '\n' + f.relPath] = true;
+    out.push(f);
+  });
+  folders.forEach(function (f) {
+    var prefix = f.storagePath.slice(0, f.storagePath.length - f.relPath.length);
+    var parentPath = getParentRelPath(f.relPath);
+    while (parentPath && !seen[f.libraryId + '\n' + parentPath]) {
+      seen[f.libraryId + '\n' + parentPath] = true;
+      var idx = Math.max(parentPath.lastIndexOf('/'), parentPath.lastIndexOf('\\'));
+      out.push({
+        libraryId: f.libraryId,
+        sourceName: f.sourceName,
+        name: idx >= 0 ? parentPath.slice(idx + 1) : parentPath,
+        relPath: parentPath,
+        storagePath: prefix + parentPath,
+      });
+      parentPath = getParentRelPath(parentPath);
+    }
+  });
+  return out;
+}
+
 function registerSearchSuggestions() {
   app.search.registerSuggestions(
     'source',
@@ -267,7 +296,7 @@ function registerSearchSuggestions() {
   app.search.registerSuggestions(
     'folder',
     app.i18n.t('folderTree.folderSuggestion'),
-    state.folders.map(function (f) {
+    foldersWithIntermediates(state.folders).map(function (f) {
       return {
         value: 'folder:' + f.libraryId + ':' + f.storagePath.replace(/ /g, '%20'),
         label: f.name,

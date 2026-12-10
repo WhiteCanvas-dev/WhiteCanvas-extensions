@@ -5,7 +5,7 @@
   "descriptionKey": "folderTree.manifest.description",
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "author": "WhiteCanvas Dev",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "minAppVersion": "0.1.0",
   "runtime": "quickjs",
   "entry": "plugins/main.js",
