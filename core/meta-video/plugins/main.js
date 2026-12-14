@@ -7,6 +7,26 @@ app.i18n.registerLocale('en', {
   'media.reindexLabel':     'Rescan',
 });
 
+// 映像ストリームの回転（0 / 90 / 180 / 270 度）。新しい ffprobe は side_data_list の Display Matrix の rotation（-90 など）、
+// 古い作りのファイルは tags.rotate（"90"）に書く。どちらも無ければ 0
+function probeRotation(stream) {
+    var deg = null;
+    var sd = stream.side_data_list;
+    if (Array.isArray(sd)) {
+        for (var i = 0; i < sd.length; i++) {
+            if (sd[i] && sd[i].rotation !== undefined && sd[i].rotation !== null) {
+                deg = parseFloat(sd[i].rotation);
+                break;
+            }
+        }
+    }
+    if ((deg === null || isNaN(deg)) && stream.tags && stream.tags.rotate !== undefined) {
+        deg = parseFloat(stream.tags.rotate);
+    }
+    if (deg === null || isNaN(deg)) return 0;
+    return ((Math.round(deg / 90) * 90) % 360 + 360) % 360;
+}
+
 // ffprobe の JSON 出力から映像/音声ストリームと format セクションを解析する
 function parseProbeJson(jsonStr) {
     var info;
@@ -53,6 +73,14 @@ function parseProbeJson(jsonStr) {
                             result.width = Math.round(result.height * darW / darH);
                         }
                     }
+                }
+                // 回転の情報（スマホの縦の動画など）が 90 / 270 度なら幅と高さを入れ替える。
+                // 再生・サムネイルは向きを直して出すので、記録する大きさも表示の向きに合わせる（入れ替えないと縦の動画が横長として並ぶ）
+                var rot = probeRotation(s);
+                if (rot === 90 || rot === 270) {
+                    var w = result.width;
+                    result.width = result.height;
+                    result.height = w;
                 }
                 // "30000/1001" 形式のフレームレートをパース
                 if (s.r_frame_rate) {

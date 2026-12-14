@@ -5,7 +5,7 @@
   "descriptionKey": "metaVideo.manifest.description",
   "locales": { "ja": "locales/ja.json", "en": "locales/en.json" },
   "author": "WhiteCanvas Dev",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "minAppVersion": "0.1.0",
   "type": "plugin",
   "permissions": ["media:read", "media:write", "ffmpeg:exec", "thumb:write"],
